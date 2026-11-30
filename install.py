@@ -13,9 +13,12 @@ V2_DEPENDENCIES = (
     "deliver/vendor/pstack/skills/swarm/SKILL.md",
     "deliver/vendor/pstack/skills/arena/SKILL.md",
     "deliver/vendor/pstack/skills/interrogate/SKILL.md",
+    "deliver/vendor/pstack/skills/poteto-mode/SKILL.md",
+    "deliver/vendor/pstack/skills/poteto-mode/worker.md",
     "jam/SKILL.md", "sentry/SKILL.md", "coolify-logs/SKILL.md",
     "digitalocean-db-readonly/SKILL.md", "digitalocean-db-readonly/scripts/query.py",
     "deliver-v2/scripts/checkpoint.py", "deliver-v2/scripts/route.py",
+    "deliver-v2/references/poteto-execution.md", "deliver-v2/references/models.md",
 )
 
 

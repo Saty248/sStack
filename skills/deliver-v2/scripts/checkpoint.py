@@ -17,7 +17,11 @@ import subprocess
 import sys
 import uuid
 
-COMMON = Path(__file__).resolve().parents[2] / "deliver/scripts/checkpoint.py"
+SKILLS = Path(__file__).resolve().parents[2]
+V2 = SKILLS / "deliver-v2"
+PSTACK = SKILLS / "deliver/vendor/pstack"
+MANIFEST = PSTACK.parent / "pstack-source.json"
+COMMON = SKILLS / "deliver/scripts/checkpoint.py"
 spec = importlib.util.spec_from_file_location("deliver_common", COMMON)
 common = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(common)
@@ -30,6 +34,12 @@ REPORT_SECTIONS = {"review packet", "fresh-context review", "security review",
                    "complexity and technical debt", "verification results", "lessons"}
 TERMINAL = {"local-complete", "merged", "closed"}
 EFFORTS = {"low", "medium", "high", "xhigh"}
+EXECUTION_ROLES = {
+    "investigation": "investigator", "read_only_design": "investigator",
+    "implementation": "implementer", "author_cleanup": "implementer",
+    "behavior_verification": "verifier", "arena_candidates": "arena_candidates",
+    "arena_cross_judge": "arena_judge", "interrogate": "interrogate",
+}
 
 
 def now():
@@ -46,6 +56,43 @@ def sha(value):
 
 def read_json(path):
     return json.loads(Path(path).read_text())
+
+
+def execution_policy():
+    paths = [V2 / "SKILL.md", *sorted((V2 / "references").glob("*.md")),
+             PSTACK / "skills/poteto-mode/SKILL.md", PSTACK / "skills/poteto-mode/worker.md", MANIFEST]
+    return sha(packed({str(path.relative_to(SKILLS)): sha(path.read_bytes()) for path in paths}))
+
+
+def runtime_profile(project, state):
+    require_models(state)
+    spec = importlib.util.spec_from_file_location("deliver_pstack", SKILLS / "deliver/scripts/pstack.py")
+    bundle = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bundle)
+    manifest = bundle.check()
+    roles = state["models"]["selection"]["roles"]
+    return {
+        "engine": "poteto-mode", "run_owner": "current-main-agent",
+        "upstream_ref": manifest["ref"], "execution_policy_sha256": execution_policy(),
+        "engine_skill": str(PSTACK / "skills/poteto-mode/SKILL.md"),
+        "worker_instructions": str(PSTACK / "skills/poteto-mode/worker.md"),
+        "adapter": str(V2 / "references/poteto-execution.md"),
+        "project": str(project), "task": state["task"], "plan": state["plan"],
+        "base_ref": state["base_ref"], "endpoint": state["endpoint"], "phase": state["phase"],
+        "approval_current": bool(state["approval"]) and
+                            sha(plan_scope(state["plan"])) == state["scope_sha256"],
+        "approval_ref": state["approval"]["user_ref"] if state["approval"] else None,
+        "model_confirmation_ref": state["models"]["user_ref"],
+        "confirmed_selection": state["models"]["selection"], "role_bindings": EXECUTION_ROLES,
+        "execution_models": {job: roles.get(role, []) for job, role in EXECUTION_ROLES.items()},
+        "canonical_review_models": {kind: roles[role] for kind, role in REPORT_ROLE.items()
+                                    if kind != "interrogate"},
+        "required_evidence": sorted(required_keys(state)),
+        "project_workflow": str(project / ".ai/workflow/SKILL.md"),
+        "hook_bindings": {"before_commit": "columbus-author-checks",
+                          "behavior_control": "approved-project-test-plan",
+                          "publication": str(project / ".agents/skills/create-pr/SKILL.md")},
+    }
 
 
 def plan_scope(path):
@@ -143,7 +190,8 @@ def identity(project, state):
     value = fingerprint(project, state)
     value.update(plan_scope_sha256=sha(plan_scope(state["plan"])),
                  revision=state["revision"], epoch=state["epoch"],
-                 models_sha256=sha(packed(state.get("models", {}).get("selection"))))
+                 models_sha256=sha(packed(state.get("models", {}).get("selection"))),
+                 execution_policy_sha256=execution_policy())
     return sha(packed(value))
 
 
@@ -301,6 +349,8 @@ def operate(args, project, directory):
         return result
     if state["phase"] in TERMINAL:
         raise ValueError("Task is complete; start a new task for additional work")
+    if args.command == "profile":
+        return runtime_profile(project, state)
     if args.command == "models":
         catalog, selection = read_json(args.catalog), read_json(args.selection)
         validate_models(catalog, selection)
@@ -552,7 +602,7 @@ def main():
     resolve.add_argument("--disposition", choices=["fixed", "mitigated", "accepted", "not-reproduced"], required=True)
     resolve.add_argument("--evidence-ref", type=common.nonblank, required=True)
     resolve.add_argument("--authority-ref", type=common.nonblank)
-    for name in ("status", "gate", "local-complete", "resume"):
+    for name in ("status", "profile", "gate", "local-complete", "resume"):
         commands.add_parser(name)
     track = commands.add_parser("track-pr")
     track.add_argument("--url", required=True)

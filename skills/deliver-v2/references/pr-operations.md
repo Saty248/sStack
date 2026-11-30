@@ -4,6 +4,12 @@ The checkout's `create-pr`, checked wrapper, review policy and live protections
 own publication. Follow the host rules first and the existing
 [T3 lifecycle reference](../../deliver/references/t3.md) for shared details.
 
+Poteto-mode's engineering handoff means ready for the Columbus gate. Its Opening
+a PR, Shipping and Babysit defaults use the bindings in
+[the execution adapter](poteto-execution.md); they do not publish independently
+or start upstream watcher scripts. Canonical review roles remain outside its
+execution-worker profile and their reports enter the checked packet unchanged.
+
 Before external writes, complete the final classification, actual required
 checks/proofs, fresh reviewers, unchanged review reports, E2E impact and checked
 packet. Review staged files and preserve unrelated work. The wrapper may stage
@@ -29,6 +35,10 @@ Resolve clear conflicts against the latest branch/base while preserving both
 intents. Fix valid in-scope comments and actual CI failures through the full
 amend/verify/fresh-review cycle. Do not force-push. Reply/resolve review threads
 only within authorized PR work, and resolve only fully addressed findings.
+
+After recording a finding and plan amendment, re-enter the same poteto-mode
+execution policy for the scoped correction. Refresh the profile, rerun affected
+proofs and obtain new required Columbus reviewers before the next checked push.
 
 Report ready once per new head/state and keep the requested watch. Record the
 fresh observation with V2 `ready`. A late change can reopen the loop. Human

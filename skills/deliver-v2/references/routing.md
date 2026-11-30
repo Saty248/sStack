@@ -4,6 +4,11 @@ Resolve project paths against the task's actual checkout and package paths
 against this skill's real location. Read the selected skill before applying it.
 Do not load this entire catalog's contents into every task.
 
+This is a source/ownership map, not another dispatcher. After V2 bootstrap,
+the full [poteto-mode adapter](poteto-execution.md) governs execution. The mode
+selects the playbook and reads applicable supporting skills automatically.
+Columbus procedures below are bindings throughout that work and at its final gate.
+
 ## Policy ownership
 
 | Phase | Columbus source | Personal support |
@@ -77,13 +82,13 @@ to `skills/<name>/SKILL.md` inside that bundle. Its source manifest is
 | `technical-writing` | Write documentation, RFCs, PR descriptions or commit text |
 | `unslop` | Edit the prose produced for the task |
 | `correct` | A recurring demonstrated mistake can be prevented by architecture, types, lint or a meaningful test |
-| `no-comments` | Comment-focused simplification is requested or justified; preserve required explanatory/legal material |
+| `no-comments` | Full-mode before-review trigger; scoped author cleanup under the confirmed implementer, preserving mandatory project/legal/safety material |
 | `reflect` | User requests durable skill lessons; do not rewrite global skills from an ordinary repair |
 | `automate-me` | User requests a personal working-style skill or updates it |
 | `ketchup` | User requests catch-up or waiting decisions need a self-contained explanation |
 | `ketchup-video` | User requests video catch-up; generation is not an ordinary delivery gate |
 | `poteto-help` | User asks for pstack setup or method guidance |
-| `poteto-mode` | Selected methods may read its referenced guidance; do not enable a second persona/controller |
+| `poteto-mode` | Default full engineering execution policy for V2, under its explicit host/model/Columbus adapter |
 | `make-bot-ui` | Actual requested bot/webhook UI work; provisioning and credentials need their own authorized scope |
 
 Formal tools and verification generators are conditional capabilities. Missing
@@ -113,8 +118,10 @@ Relevant methods also live under bundled
 trace-forensics, feature, refactoring, perf-issue, hillclimb, multi-phase-plan,
 session-pickup and pause-safely. Read only the selected procedure and dependencies.
 
-V2 remains the lifecycle owner. Do not invoke full shipping, babysit,
-autopilot-full, autopilot-stack, bot automation or dormant Benny controllers as
-nested pipelines. Their external-action defaults cannot authorize merges,
-force-pushes, deployments or missing-review workarounds. Keep upstream files
-unmodified and put host/project adaptations in V2 references.
+The same parent follows the selected playbook. Before commit and behavior-control
+triggers use the declared host hooks; before review uses no-comments. Opening a
+PR, Babysit and Shipping use Columbus publication and parent-owned T3 events.
+Their external-action defaults cannot authorize merges, force-pushes, deployments
+or missing-review workarounds. Do not start a second autonomous lifecycle manager,
+bot automation or dormant Benny controller. Keep upstream files unmodified and
+put host/project adaptations in V2 references.

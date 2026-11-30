@@ -42,6 +42,20 @@ routing catalog if upstream skills changed. Host/project adaptations belong in
 the adapter references, not upstream files. Do not run upstream hooks/automation
 as a side effect of refreshing the source.
 
+V2 now reads full poteto-mode by default. On each upstream refresh, review its
+entrypoint, worker contract, selected playbooks, named roles, model/effort rules,
+commit/behavior hooks and publication defaults against
+[the execution adapter](../skills/deliver-v2/references/poteto-execution.md).
+Update the adapter and model routes instead of patching upstream. Recheck that
+canonical Columbus reviewers remain fresh and outside the execution persona.
+V1 retains its leaf-skill integration.
+
+`profile` checks all pinned vendor hashes before emitting runtime context.
+Changes to the manifest, mode/worker or V2 instruction references invalidate old
+receipts through the execution-policy digest. Existing checkpoint history stays
+readable; resume, reconfirm models and repeat required evidence. There is no
+automatic receipt migration, global model rewrite or new daemon to deploy.
+
 ## Preserve V1 and task state
 
 V1 uses `agent-workflows` state. V2 uses `agent-workflows-v2`. Do not rename a V1
@@ -64,7 +78,9 @@ the same skill files exist there.
 | Models gate fails | Confirm the user's answer, current host catalog, provider/model/effort and capacity. Never invent an entitlement or substitute silently. |
 | Arena unavailable | Check candidates and cross-vendor judge in the confirmed map. Ask for a supported method/model choice when needed. |
 | Plan changed | Put scope changes in canonical scope/amendment sections, record the amendment and get renewed approval for material scope. |
-| Receipts stale | Inspect source/untracked/partial staging/base/model/requirements/finding changes. Run the affected verification and new required reviews. |
+| Receipts stale | Inspect source/untracked/partial staging/base/model/requirements/finding and execution-policy changes. Run the affected verification and new required reviews. |
+| Profile fails bundle check | Inspect local vendor changes and the pin. Preserve local work, then repair through the importer; do not bypass hashes or edit the manifest to accept unknown bytes. |
+| Cursor hook unavailable | Use the adapter's declared project hook. Missing required behavior proof remains blocked; never claim the Cursor command ran. |
 | Report rejected | Check kickoff role, unique ID, actual selected model and unchanged code since kickoff. Launch a new fresh review when stale. |
 | Gate fails after resolving finding | Resolution starts a new evidence round. Run final checks/reviews after all related corrections/dispositions. |
 | PR observation expired | Read live PR state again. Do not change its timestamp while retaining old evidence. |

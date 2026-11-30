@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -118,6 +119,73 @@ class DeliverV2Tests(unittest.TestCase):
         self.cp("agent-ready", "--role", "implementer", "--provider", "fixture", "--model", "fixture-main", ok=False)
         self.cp("approve", "--user-ref", "actual-approval-fixture")
         self.cp("agent-ready", "--role", "implementer", "--provider", "fixture", "--model", "fixture-main")
+
+    def test_runtime_profile_preserves_job_models_and_current_approval(self):
+        self.init(tier="S2", endpoint="pr")
+        self.cp("profile", ok=False)
+        verifier = {"provider": "other", "model": "fixture-judge", "effort": "high"}
+        self.choices["roles"]["verifier"] = [verifier]
+        self.selection.write_text(json.dumps(self.choices))
+        self.models()
+        state_path = Path(self.cp("path").stdout.strip()) / "checkpoint.json"
+        before_profile = state_path.read_bytes()
+        profile = self.cp("profile")
+        self.assertEqual(state_path.read_bytes(), before_profile)
+        self.assertEqual(profile["engine"], "poteto-mode")
+        self.assertEqual(profile["run_owner"], "current-main-agent")
+        self.assertFalse(profile["approval_current"])
+        self.assertEqual(profile["execution_models"]["behavior_verification"], [verifier])
+        self.assertEqual(profile["execution_models"]["author_cleanup"], self.choices["roles"]["implementer"])
+        self.assertEqual(profile["execution_models"]["arena_candidates"], [])
+        self.assertEqual(profile["execution_models"]["interrogate"], [])
+        self.assertEqual(profile["confirmed_selection"]["max_parallel"], 2)
+        self.assertEqual(profile["canonical_review_models"]["complexity"], self.choices["roles"]["adversarial"])
+        self.assertEqual(profile["canonical_review_models"]["security"], self.choices["roles"]["security"])
+        self.assertIn("review:security", profile["required_evidence"])
+        self.assertIn("impact:e2e", profile["required_evidence"])
+        for key in ("engine_skill", "worker_instructions", "adapter"):
+            self.assertTrue(Path(profile[key]).is_file())
+        self.cp("approve", "--user-ref", "fixture-approved-scope")
+        self.assertTrue(self.cp("profile")["approval_current"])
+        self.plan.write_text(self.plan.read_text() + "\n## New scope\nChange another behavior.\n")
+        self.assertFalse(self.cp("profile")["approval_current"])
+        self.cp("agent-ready", "--role", "implementer", "--provider", "fixture", "--model", "fixture-main", ok=False)
+        self.cp("resume")
+        self.cp("profile", ok=False)
+
+    def copied_checkpoint(self):
+        skills = self.root / "copied skills"
+        shutil.copytree(ROOT / "skills", skills, ignore=shutil.ignore_patterns("__pycache__"))
+        return skills / "deliver-v2/scripts/checkpoint.py"
+
+    def test_profile_rejects_modified_upstream_bundle(self):
+        self.start()
+        checkpoint = self.copied_checkpoint()
+        with patch(__name__ + ".CHECKPOINT", checkpoint):
+            profile = self.cp("profile")
+            Path(profile["engine_skill"]).write_text("unverified mode replacement\n")
+            result = self.cp("profile", ok=False)
+            self.assertIn("differ from the pinned manifest", result.stderr)
+
+    def test_policy_change_invalidates_receipts_but_package_relocation_does_not(self):
+        self.start(tier="S1")
+        self.checks()
+        self.reviews()
+        before = self.cp("gate")["binding"]
+        checkpoint = self.copied_checkpoint()
+        with patch(__name__ + ".CHECKPOINT", checkpoint):
+            self.assertEqual(self.cp("gate")["binding"], before)
+            profile = self.cp("profile")
+            adapter = Path(profile["adapter"])
+            adapter.write_text(adapter.read_text() + "\nChanged execution contract.\n")
+            self.cp("gate", ok=False)
+            self.checks()
+            result = self.cp("gate", ok=False)
+            self.assertIn("review:adversarial: missing or stale", result["failures"])
+            self.reviews("new-policy")
+            after = self.cp("gate")
+            self.assertTrue(after["passed"])
+            self.assertNotEqual(after["binding"], before)
 
     def test_unavailable_models_effort_capacity_and_panel_are_rejected(self):
         self.init()

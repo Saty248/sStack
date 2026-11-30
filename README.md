@@ -9,8 +9,10 @@ This repository is personal tooling. Install it in your home directory; it adds
 no workflow files, dependencies, or configuration to an application repository.
 
 For the newer Columbus-specific pipeline, read [DeliverV2](README-deliver-v2.md).
-It adds per-run model confirmation, automatic Jam/Sentry evidence routing,
-Coolify and read-only PostgreSQL skills, and content-bound review/test receipts.
+It runs full poteto-mode for engineering under confirmed per-run models and
+Columbus policy, then requires the Columbus review/repair gate before completion
+or PR creation. Automatic Jam/Sentry evidence, Coolify/read-only PostgreSQL
+readers and content-bound receipts supply context and verification.
 The original `/deliver` and its checkpoint format remain available.
 
 ## Local Maven builds in DeliverV2
@@ -26,10 +28,11 @@ including the opt-in dynamic-memory estimate and its limitations.
 
 ## What runs where
 
-- `skills/deliver/SKILL.md` is the coordinator.
+- `skills/deliver/SKILL.md` is the original coordinator; `skills/deliver-v2/SKILL.md`
+  bootstraps full poteto-mode and controls Columbus completion/publication gates.
 - Columbus-specific routing lives in deliver's project profile and reads the
   active checkout's workflow, plan, verify, and review policy.
-- Bundled pstack supplies subagent coordination through a small host adapter.
+- Bundled pstack supplies V1 coordination and V2's full engineering execution policy.
   Its source stays inside deliver; the installer creates no separate top-level
   pstack links. Some hosts also discover nested upstream skills.
 - T3 runs the agent/tools and resumes the thread on PR events.

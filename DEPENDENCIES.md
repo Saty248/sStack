@@ -23,7 +23,7 @@ source, exact commit, and SHA-256 of every file. Bundling the full subtree keeps
 upstream skill-relative dependencies available without copying their algorithms
 into deliver or installing every upstream skill into the global catalog.
 
-Local integration lives in `skills/deliver/references/pstack.md`; Columbus
+V1 integration lives in `skills/deliver/references/pstack.md`; Columbus
 policy is loaded from the active application checkout. The installer validates
 the pinned bundle without network access. Refresh it explicitly with
 `python3 skills/deliver/scripts/pstack.py --ref <full-commit-sha>`, inspect the
@@ -31,10 +31,20 @@ diff, and run the checks documented in the README. No upstream hooks, scripts,
 automations, or global model setup are activated by installation.
 
 DeliverV2 uses this same pinned bundle, with its host/model adaptations in
-`skills/deliver-v2/references/`. It depends on Deliver's checkpoint file utilities,
+`skills/deliver-v2/references/poteto-execution.md` and `models.md`. The same parent
+applies full poteto-mode after bootstrap; upstream chooses playbooks/helpers,
+while Columbus policy and V2's evidence/review/publication gates remain binding.
+Canonical project reviewers do not inherit the mode's worker persona.
+It depends on Deliver's checkpoint file utilities,
 the bundled personal methods and the packaged evidence skills. Installation
 preflights these runtime files and validates the one pstack manifest. V2 state
 uses `agent-workflows-v2`, separate from V1 state.
+
+The runtime profile verifies all vendor hashes and derives per-run role/context
+bindings from that checkpoint. Execution-policy changes invalidate prior receipts.
+Cursor-only hooks have explicit project/host bindings; V2 never claims an
+unavailable Cursor command executed. Installation alone does not activate a
+global poteto-mode session or rewrite its model rules.
 
 The full task/principle catalog is documented in
 `skills/deliver-v2/references/routing.md`. No extra top-level pstack links are

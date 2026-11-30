@@ -31,8 +31,10 @@ CP init --plan <plan-file> --base origin/dev --tier S1 \
   --endpoint local --check verify --proof behavior
 CP models --catalog <observed-catalog.json> --selection <confirmed-selection.json> \
   --user-ref <actual-model-selection-message-reference>
+CP profile
 CP agent-ready --role investigator --provider <provider> --model <model>
 CP approve --user-ref <actual-plan-approval-message-reference>
+CP profile
 CP agent-ready --role implementer --provider <provider> --model <model>
 ```
 
@@ -45,6 +47,26 @@ The user selects model/effort; `models` validates availability against the
 observed catalog and capacity. `agent-ready` confirms eligibility without
 spawning anything. Investigator and Arena design roles can run before plan
 approval. All coding, verifier and review roles require approval.
+
+## Derive the full-mode runtime profile
+
+`CP profile` is read-only and requires current model confirmation. It verifies
+all files against the pinned pstack manifest, then emits absolute engine/worker/
+adapter paths, the upstream pin, model/effort routes, concurrency, task/base/plan/
+endpoint, scope-approval status, required evidence keys and project hook pointers.
+There is no separate manager process or profile database.
+
+Generate it after model confirmation for read-only research, then again after
+approval and after model/scope/policy changes or resume. A profile with
+`approval_current: false` never authorizes coding. If a file copy is useful,
+write it in the private task directory outside the checkout with mode 0600. Pass
+only relevant context to workers. A profile contains no credentials.
+
+The helper verifies package integrity and the recorded selection; it does not
+read/interpret Columbus policy or establish that the displayed project paths
+are the current canonical procedures. The parent resolves and reads those from
+the actual checkout. The [execution adapter](poteto-execution.md) describes the
+full-mode handoff and the separate fresh-review briefing.
 
 ## Required evidence
 
@@ -166,6 +188,14 @@ The binding includes:
 - Tracked and nonignored untracked file bytes, paths, executable mode and symlinks.
 - A staged version that differs from the worktree and HEAD.
 - Approved plan scope, amendment revision, finding/requirement round and model map.
+- Execution-policy digest: V2 entrypoint/references, upstream mode/worker and
+  the complete bundle manifest. An upstream pin or adapter change invalidates
+  earlier proof/review receipts even when application code is unchanged.
+
+Upgrading an older V2 checkpoint to this execution policy preserves its history
+but makes old receipts stale. Resume, reconfirm models, reconcile the plan and
+rerun required checks/reviews. Do not relabel or migrate old passes into new ones.
+Relocating an otherwise identical package does not itself change the digest.
 
 Ordinary staging/committing identical reviewed content keeps the content binding.
 Remote PR readiness additionally binds to the current checked-out commit. A base

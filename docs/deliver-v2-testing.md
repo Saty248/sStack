@@ -20,6 +20,8 @@ real cluster or establish that a real TLS handshake succeeds.
 | Area | Observable check |
 | --- | --- |
 | Startup models | Workers/approval cannot proceed before confirmation; unavailable model/effort, excess capacity and invalid Arena configuration are rejected |
+| Full-mode profile | Confirmation precedes profile generation; actual verifier/cleanup roles and fixed effort/concurrency are retained, absent optional panels stay empty, approval status follows scope changes and resume revokes confirmation |
+| Policy freshness | Adapter changes invalidate old command receipts; relocating an identical package preserves them; a modified upstream bundle prevents profile generation |
 | Scope | New executable scope needs reconciliation; execution-only plan reports/checkboxes preserve current receipts |
 | Commands | Missing/failing/changed-during-run commands cannot satisfy the gate; latest failures override earlier passes |
 | Maven scheduling | Direct Maven commands reach a scheduler fixture with arguments preserved; missing scheduler, failed execution, explicit timeout and absolute Maven paths fail without an unscheduled fallback |
@@ -42,7 +44,8 @@ IDs test the recordkeeping/gates, not independent reviewer reasoning.
 
 ## Package validation on 2026-11-30
 
-The completed local suite passed all 51 tests. Skill-creator validation passed
+The initial V2 package suite passed all 51 tests before the later Maven and
+full-mode additions. Skill-creator validation passed
 for deliver, deliver-v2, jam, sentry, coolify-logs and digitalocean-db-readonly.
 Invocation metadata checks and Markdown link/catalog checks passed. The existing
 pstack manifest verified all 554 files without upstream edits.
@@ -52,6 +55,12 @@ Cursor and Claude. No live Jam/Sentry target was queried for this package test,
 no Coolify connection was configured, and no real PostgreSQL connection or TLS
 handshake was tested. At validation time, psql was not installed on this server.
 Those service checks remain task-specific prerequisites, not passing test claims.
+
+The full-mode update on the same date ran 128 tests: 121 passed and 7 privileged/
+systemd cases skipped. The V2 skill validator, Markdown/package tests, real global
+link check and all 554 vendor hashes passed. The upstream bundle was unchanged.
+This run used fixture models, services and scheduler processes; it did not launch
+live LLM review agents or modify a Columbus checkout.
 
 ## Skill/package validation
 
@@ -102,11 +111,28 @@ nested/free-text sensitive data. Read the connector reference before use.
 Optional formal verification requires its own tooling and an honest mapping to
 code. A bounded model/proof does not establish properties of unrelated behavior.
 
-## Maven scheduler integration check
+## Maven scheduler integration history
 
-On the current host, a checkpoint run using a harmless fake `mvn` reached the real
+During the earlier scheduler integration, a checkpoint run using a harmless fake `mvn` reached the real
 host scheduler and waited for the configured memory threshold. Cancelling the
 checkpoint removed its queued request; the fake executable did not run. This
 checks the queue/cancellation boundary, not a completed Maven build or other
 hosts' installations. Project scripts and direct tool calls outside the
 checkpoint are governed by skill instructions, not automatically intercepted.
+
+The full-mode update uses scheduler fixtures for regression checks and does not
+deploy/reconfigure a host service or claim a completed real Maven build. A real
+Columbus run still needs its configured scheduler and project toolchain.
+
+## Full-mode execution limits
+
+The package does not execute poteto-mode as a subprocess. Its entrypoint and
+adapter instruct the main agent to read and apply upstream mode. Black-box CLI
+tests exercise derived context, integrity, consent, approval and evidence gates;
+they do not prove that a host model will follow every prompt trigger.
+
+Live multi-model execution, Comment Sicko reasoning, canonical Columbus reviewer
+quality and Cursor-only hooks are not exercised by fixture IDs. The adapter
+explicitly binds unavailable Cursor commands to actual project operations and
+requires missing mandatory behavior proof to remain blocked. A real task must
+record actual agent/tool evidence; package tests are not a passing review packet.

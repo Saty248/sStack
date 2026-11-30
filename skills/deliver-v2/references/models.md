@@ -17,7 +17,7 @@ Ask through a host question tool or a concise chat question. Offer:
 - One available model for all ordinary roles.
 - A custom map, including optional panel entries.
 
-Show investigator/swarm workers, implementer, verifier, adversarial reviewer,
+Show investigator, implementer/author-cleanup, verifier, adversarial reviewer,
 security reviewer, optional Arena candidates/cross-judge and Interrogate panel.
 Include provider, exact model, supported effort, reasoning budget and concurrency.
 The budget labels are `small`, `medium` and `large`; use medium/high/xhigh as
@@ -82,11 +82,39 @@ that dependent work and ask for a new selection; do not substitute silently.
 The helper validates the provided catalog, not the host's entitlement database.
 The parent must obtain it from actual capabilities, not invent a permissive list.
 
+## Full-mode role binding
+
+Generate checkpoint `profile` after confirmation and refresh after approval or
+scope/model/policy changes. It is derived context, not a second configuration
+store. The same parent reads the full mode and selects its playbook. These
+bindings override upstream role defaults, automatic effort adjustments and
+fallback chains, including those inside routed skills:
+
+| Actual job | Confirmed role |
+| --- | --- |
+| Investigation, source reading, read-only design, judgment/prose research | `investigator` |
+| Implementation, mechanical edits, author cleanup, Comment Sicko | `implementer` |
+| Driving task behavior and independent verification | `verifier` |
+| Arena design candidates and cross-vendor judge | `arena_candidates`, `arena_judge` |
+| Interrogate executable challenge panel | `interrogate` |
+| Canonical fresh adversarial and complexity/debt/scaling reports | `adversarial` |
+| Separate canonical fresh security report | `security` |
+
+Swarm is a coordination method, not a model role. Assign its workers by their
+actual job. Do not send verification to the implementer because upstream calls
+both “swarm workers”. Keep each selected effort fixed until the user changes it.
+An unconfigured optional panel remains disabled; ask for its models if the task
+later requires it. Do not rewrite global pstack model rules for this run.
+
+Canonical reviewers receive their Columbus role and permitted minimal briefing,
+without worker.md, poteto-mode or author history. They can use the same selected
+model as another role while still being separate fresh executions. No execution
+worker or Comment Sicko report substitutes for that project review.
+
 ## Host execution
 
-Apply the existing [pstack adapter](../../deliver/references/pstack.md) for
-procedure translation, with V2's confirmed model map taking precedence over its
-ordinary-worker inheritance default. Read Swarm/Arena/Interrogate when selected.
+Apply the [full-mode adapter](poteto-execution.md). V1's leaf-skill adapter is
+retained for V1 tasks. Read Swarm/Arena/Interrogate when the mode selects them.
 
 - Use native foreground agents for the same provider and inherited settings when
   the host supports them. Required fresh reviewers must start without author history.

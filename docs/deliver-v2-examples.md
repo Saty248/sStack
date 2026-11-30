@@ -1,130 +1,223 @@
-# DeliverV2 examples
+# DeliverV2: three complete examples
 
-These walkthroughs describe hypothetical tasks. They do not claim that a
-particular production bug exists or that an external service was queried.
-Model names come from each run's observed capabilities.
+These are hypothetical tasks, not claims about production incidents or completed
+live agent runs. Models come from each host's observed capabilities. “P” means
+the bundled upstream pstack, “C” the actual Columbus checkout and “V2” this
+package. All P skill paths start at `skills/deliver/vendor/pstack/`.
 
-## A linked bug, kept local
+The same parent bootstraps V2, applies full poteto-mode, then conducts the
+Columbus gate. That mode selects the playbook and supporting skills automatically.
+You describe the outcome and provide relevant links; you do not name internal
+skills. Models are confirmed before any child. Columbus scope/protected-edit
+approvals apply throughout, not just at the end.
 
-Start in the Columbus checkout:
+## 1. Jam + Sentry bug, kept local
 
-> Fix the failed submission in `<Jam URL>`. Here is the related Sentry event:
-> `<Sentry URL>`. Keep the changes local.
+### Your prompt
 
-V2 asks for models/effort/concurrency before starting children. You can confirm
-one model across ordinary roles and leave optional panels unconfigured. A separate
-fresh context still matters even when the same model fills several roles.
+> Fix the failed submission in <Jam URL>. Here is the related Sentry event:
+> <Sentry URL>. Keep the changes local.
 
-The parent reads Jam details and the relevant network/console/timeline evidence.
-It reads the exact Sentry event, stack, release and request/trace identifiers.
-It checks whether the links actually match. A different release or request is
-reported, not silently combined into a root-cause story.
+### Loop
 
-If runtime evidence is useful, V2 selects Coolify logs for the matching app and
-environment. Missing credentials use secure input. If the reported condition
-depends on database state, it requests the restricted DB connection and runs a
-focused read. An unavailable optional source does not stop independent source
-investigation. Required missing evidence remains a blocker.
+```mermaid
+flowchart TD
+    prompt["Bug + Jam/Sentry links; local endpoint"] --> boot["V2: read live Columbus policy<br/>Ask models / effort / concurrency"]
+    boot --> evidence["V2: Jam + Sentry readers<br/>Correlate request / UTC time / release"]
+    evidence --> profile["V2: profile<br/>Same parent reads full P: poteto-mode"]
+    profile --> diagnose["P: bug-fix / runtime-forensics as relevant<br/>C: investigator + diagnosing-bugs"]
+    diagnose --> plan["C: canonical plan + Test Plan"]
+    plan --> approve{"User approves scope"}
+    approve -->|Revise| plan
+    approve -->|Approve| build["Refresh profile; P: bug-fix execution<br/>C: regression / module rules / verify"]
+    build --> author["P: no-comments + proof<br/>C: author checks + real scenario"]
+    author --> review["Fresh C reviewers outside mode workers<br/>Adversarial + complexity; security if required"]
+    review --> gate{"V2 + C final gate"}
+    gate -->|Finding / missing proof| repair["Record finding + plan amendment<br/>P: repair; new checks + new reviewers"]
+    repair -->|Within scope| build
+    repair -->|Material scope change| approve
+    gate -->|Pass| done["Local complete<br/>Diff + evidence + limitations"]
+```
 
-Columbus repository investigation and diagnosing-bugs establish the actual
-failure path. Swarm can split questions such as caller ownership and state
-handling. The parent checks cited paths and reconciles the answers.
+### What runs and why
 
-The canonical plan includes exact scope, files, regression evidence and risks.
-You approve it. The implementer observes the regression fail, fixes the cause
-and runs the selected `verify` checks plus the original behavior scenario.
-Owning docs are updated when behavior changes.
+1. V2 reads the actual checkout policy and asks for the role map. You might use
+   one available model across ordinary roles, keeping optional panels disabled.
+   Fresh execution contexts still matter when models are shared.
+2. `skills/jam/SKILL.md` reads the supplied recording's details, network,
+   console and relevant timeline evidence. `skills/sentry/SKILL.md` reads the
+   exact issue/event, stack and release. The parent checks request/trace IDs,
+   time, environment and release before treating them as one incident.
+3. `skills/deliver-v2/scripts/checkpoint.py profile` derives confirmed routes
+   and task context. The parent reads the full mode through
+   `references/poteto-execution.md`, then selects P's
+   `skills/poteto-mode/playbooks/bug-fix.md` and relevant forensics.
+4. C's `.agents/repository-investigator.md` and
+   `.agents/skills/diagnosing-bugs/SKILL.md` supply project evidence and
+   diagnosis. P's `skills/swarm/SKILL.md` can split caller/state questions;
+   those source readers use the confirmed investigator.
+5. C's `.agents/skills/plan/SKILL.md` owns the one plan and Test Plan.
+   After approval, the implementer demonstrates the cheap regression where
+   available, fixes the root cause and follows project TDD/module requirements.
+   `.agents/skills/verify/SKILL.md` selects actual checks. Maven uses the
+   host scheduler; its absence blocks Maven-dependent proof.
+6. Full-mode triggers apply. P's `skills/no-comments/SKILL.md` runs scoped
+   author cleanup on the implementer model, preserving mandatory material.
+   The verifier drives the original request behavior. Author checks and any
+   accepted cleanup finish before the canonical review artifact is frozen.
+7. C's `.ai/specs/engineering-review-policy.md` selects fresh reviewers and
+   the required tier. Their project reports are copied unchanged. Interrogate,
+   if justified and configured, adds challenges without replacing them.
 
-The calculated Columbus tier chooses the independent reviews. The adversarial
-agent also reports complexity/debt/scaling; a separate security agent joins when
-required. Interrogate is additional executable challenge coverage if justified
-and configured, not a replacement for either reviewer.
+Suppose the fresh reviewer finds a second input that still fails. V2 records
+the finding; the parent amends the plan and re-enters the mode for repair.
+After resolving it, new command evidence and new required reviewers must pass.
+Material new scope needs approval. The final result is `local-complete`.
 
-Suppose review finds an alternate input that still fails. The parent records
-the finding, adds an amendment, fixes it, records the disposition, reruns checks
-and launches new required reviewers. Old receipts cannot establish completion
-for the changed code. The final local gate records `local-complete`.
+A mismatched Jam/Sentry release is reported. Coolify/DB readers activate only if
+their evidence is relevant and authorized. This prompt does not authorize
+posting comments, changing issue status, opening a PR or deploying.
 
-You receive the local diff, test/proof results, review dispositions and limitations.
-No PR, deployment, Jam comment or Sentry mutation follows from this prompt.
+## 2. Retry-safe, multi-replica feature with a PR
 
-## A slow API and read-only database evidence
-
-> This Columbus listing API is slow: `<Sentry trace URL>`. Investigate Coolify
-> logs and the database using my read-only connection. Improve it locally.
-
-After model confirmation, V2 correlates the trace's request, environment and
-release with bounded runtime logs. It checks the real schema and permitted
-statistics using the reader. A non-executing EXPLAIN describes the relevant
-query plan. It does not establish elapsed execution time.
-
-Pstack trace/runtime-forensics and measurement principles help identify the
-limiter. The parent distinguishes database execution, payload size, repeated
-queries and external waits using actual evidence. Missing statistics access is
-reported instead of escalating the role.
-
-A consequential tradeoff can use Columbus design criteria with Arena candidates
-and a cross-vendor judge. If no such decision exists, the task can use the direct
-cause/fix path. The approved plan defines the performance budget, correctness
-cases, test workload and measurement environment.
-
-The implementation follows module and persistence rules. A migration, if needed,
-uses Columbus migration guidance and the corresponding review floor. The
-read-only incident connector never executes that migration against production.
-
-Verification preserves correctness and tests the original behavior. Pstack's
-benchmark-checklist requires explaining the limiter, confirming completed work,
-checking errors, comparing fairly and reporting repeatable measurements. Load
-measurement runs in a suitable local/test environment, not automatically on prod.
-
-Fresh reviewers assess the final change, scaling and relevant security risks.
-The local result reports measured conditions and limits, not an unsupported
-claim that every production request is now faster.
-
-## Retry-safe feature and requested PR
+### Your prompt
 
 > Add retry-safe background processing for this existing Columbus operation,
 > support multiple replicas, and open a PR.
 
-V2 confirms the role map before children. It investigates module ownership,
-shared state and existing processing patterns. No Jam/Sentry/Coolify/DB read is
-performed merely because those connectors exist.
+### Loop
 
-Columbus owns the plan, scaling policy and module boundaries. Pstack architect
-can propose the types/state transitions; Arena can compare meaningful designs
-within that same design phase. If a costly invariant justifies formal work,
-statechart or a verification skill can model it within approved scope and
-available tooling. The result must state bounds and code correspondence.
+```mermaid
+flowchart TD
+    prompt["Feature + requested PR"] --> boot["V2: confirm model map<br/>Read C workflow + scope"]
+    boot --> mode["Same parent: full P poteto-mode<br/>Feature + architect; Arena if warranted"]
+    mode --> plan["C: plan + owning spec + design criteria<br/>Failure / retry / concurrency Test Plan"]
+    plan --> approval{"User approves"}
+    approval -->|Revise| plan
+    approval -->|Approve| build["P: implement approved units<br/>C: TDD + verify + module / migration rules"]
+    build --> proof["Verifier: real retry/crash behavior<br/>P: no-comments + justified extra proofs"]
+    proof --> review["Fresh C adversarial / complexity<br/>Separate security at required tier"]
+    review --> gate{"C packet + V2 evidence gate"}
+    gate -->|Race found| repair["Amend plan; P: repair<br/>Resolve finding; renew checks + reviews"]
+    repair -->|Within scope| build
+    repair -->|Material change| approval
+    gate -->|Pass + E2E impact| pr["C: create-pr checked wrapper<br/>Parent immediately links in T3"]
+    pr --> remote{"Current CI / reviews / head / base"}
+    remote -->|Valid feedback or conflict| repair
+    remote -->|Pending| watch["Parent T3 PR events + end turn"]
+    watch -->|Event| remote
+    remote -->|Ready| ready["Report readiness<br/>No implicit merge or deployment"]
+```
 
-After approval, independent slices can implement non-conflicting work. Shared
-writers are separated or integrated by the parent. TDD and project checks prove
-the happy path, edge cases and retry/failure behavior. Feature completion
-includes the owning spec and the evidence required by the live workflow.
+### What runs and why
 
-Suppose the adversarial reviewer identifies duplicate processing after a crash.
-The blocking finding enters the same amendment/fix/check/new-review loop. A
-security report, author self-check or clean Arena judge cannot override it.
+1. V2 confirms models, effort and concurrency. P's
+   `skills/poteto-mode/playbooks/feature.md` drives the work. No incident
+   connectors are queried just because they are installed.
+2. C's plan, codebase-design criteria and owning specs establish boundaries.
+   P's `skills/architect/SKILL.md` shapes types, ownership and transitions.
+   `skills/arena/SKILL.md` can compare meaningful designs within that same
+   phase, with confirmed candidates and a cross-vendor judge. Without those
+   choices it cannot silently invent a panel.
+3. Once scope is approved, the mode implements verifiable units using C's
+   workflow, TDD and module rules. P's shared-state/idempotency principles guide
+   concurrency. Swarm workers use implementer for edits and verifier for behavior;
+   the generic upstream worker default never erases the selected map.
+4. Proof covers retry, crash recovery, duplicate effects and multiple replicas.
+   `skills/blast-radius/SKILL.md` can test caller assumptions. A costly invariant
+   may justify `skills/statechart/SKILL.md` or formal verification in approved
+   scope. State bounds, tool availability and model/code correspondence remain
+   explicit; a model is not proof of all implementation behavior.
+5. After author checks and mode cleanup, fresh C reviewers inspect the actual
+   final artifact. Suppose one finds duplicate processing after a crash.
+   Neither a clean Arena judgment nor the author's security self-check overrides
+   that finding. Amend, repair through the mode, resolve, rerun and re-review.
+6. C's `.agents/skills/create-pr/SKILL.md`, its checked wrapper and live template
+   own the final packet and publication. V2 also requires E2E impact for a PR
+   endpoint. Upstream ready/draft/body defaults do not override Columbus.
+7. The parent immediately links the created/pushed PR to T3, reads live expected
+   checks/reviews and handles requested maintenance through T3 events. It does
+   not start a second upstream watcher or ask for Kody.
 
-Once final checks/reviews/E2E impact and the packet pass, Columbus create-pr's
-checked wrapper publishes the branch. The parent immediately links the PR to
-T3 and records its URL. It reads live expected checks, reviews, threads and head.
+CI or review feedback re-enters the same loop before another checked push.
+Human approvals, merge and deployment keep their own authorization requirements.
+Ready means the required current state passed, not that the PR was merged.
 
-If the requested maintenance is waiting, T3's PR watch resumes the parent on
-events. A valid CI/comment/conflict repair repeats the same verification and
-fresh-review requirements before pushing. Ready remains monitored. Human
-approvals, merging and deployment retain their separate authorization rules.
+## 3. Slow API with runtime logs and a read-only database
 
-## Individual skills
+### Your prompt
 
-You can still request one evidence reader without a pipeline:
+> This Columbus listing API is slow: <Sentry trace URL>. Investigate Coolify
+> logs and the database using my read-only connection. Improve it locally.
 
-> /jam Inspect `<Jam URL>` and explain the recorded failure. Do not change code.
+### Loop
 
-> /sentry Inspect `<Sentry issue URL>` for the specified release and time window.
+```mermaid
+flowchart TD
+    prompt["Slow API + trace; local improvement"] --> boot["V2: confirmed models + live C rules"]
+    boot --> readers["V2: Sentry trace + bounded Coolify logs<br/>Read-only DB schema / stats / EXPLAIN"]
+    readers --> mode["Same parent: full P poteto-mode<br/>Trace/runtime forensics + perf-issue"]
+    mode --> limiter["Identify actual limiter<br/>C: diagnosis + persistence/design rules"]
+    limiter --> plan["C: plan + correctness cases<br/>Approved workload / environment / claim"]
+    plan --> approve{"User approves"}
+    approve -->|Revise| plan
+    approve -->|Approve| change["P: scoped optimization<br/>C: implementation + verify"]
+    change --> measure["Verifier: original behavior + fair measurement<br/>P: benchmark-checklist"]
+    measure --> supported{"Required evidence available?"}
+    supported -->|No| blocked["Report missing proof / narrow claim<br/>No privilege escalation or production load test"]
+    supported -->|Yes| review["Fresh C scaling / correctness review<br/>Security at required tier"]
+    review --> gate{"Final gate"}
+    gate -->|Finding| repair["Amend; P: repair<br/>New measurement / checks / reviewers"]
+    repair --> change
+    repair -->|Material scope change| approve
+    gate -->|Pass| done["Local complete<br/>Measured conditions + limitations"]
+```
 
-> /coolify-logs Read the relevant dev runtime logs for this resource and incident.
+### What runs and why
 
-> /digitalocean-db-readonly Check the relevant state using my restricted connection.
+1. V2 confirms model choices before children. `skills/sentry/SKILL.md` reads
+   the supplied trace. `skills/coolify-logs/SKILL.md` reads only relevant
+   app/environment logs. Tokens go through secure host intake; the reader needs
+   scoped Read + Read sensitive data plus any configured Access authentication,
+   not deployment privileges.
+2. `skills/digitalocean-db-readonly/SKILL.md` uses the supplied restricted
+   PostgreSQL user, verified TLS, bounded reads and read-only transactions.
+   Schema/statistics and non-executing EXPLAIN can inform a query hypothesis.
+   EXPLAIN does not measure elapsed query time. Missing access is reported;
+   the investigation does not grant itself more rights.
+3. Through full mode, the parent selects
+   `skills/poteto-mode/playbooks/trace-forensics.md`,
+   `runtime-forensics.md` or `perf-issue.md` according to evidence. It separates
+   query execution, repeated calls, serialization and external waits using
+   actual evidence. P's `skills/how/SKILL.md` can clarify ownership.
+4. C's canonical plan defines correctness cases, intended performance claim,
+   test workload and environment. JPA, migration and module rules come from C.
+   Any schema migration follows project review requirements; the read-only
+   production connector never executes it.
+5. The approved implementation runs C's selected checks and the real scenario.
+   P's `skills/benchmark-checklist/SKILL.md` requires completed useful work,
+   error counts, fair inputs, limiter explanation and repeatability. Measurements
+   run in the approved local/test environment. There is no implied production
+   benchmark authorization and no invented speedup.
+6. Required missing statistics or a behavior harness blocks the dependent claim.
+   If the existing evidence supports a narrower outcome, amend the plan and get
+   any required approval rather than marking unavailable proof as passed.
+7. Fresh C reviewers examine final correctness, scaling and security as required.
+   Findings return through mode repair and renewed evidence. The local result
+   states observed conditions and limitations, without promising every
+   production request will be faster.
 
-Those requests do not create delivery tasks or authorize PRs/deployments. They
-retain their own scope and credential prerequisites.
+## Exact contracts and individual use
+
+- [Full-mode adapter](../skills/deliver-v2/references/poteto-execution.md):
+  precedence, worker kickoff, host hooks and canonical review boundary.
+- [Model map](../skills/deliver-v2/references/models.md):
+  each job's provider/model/effort and native/T3 execution.
+- [Source catalog](../skills/deliver-v2/references/routing.md):
+  all bundled task skills/principles and Columbus ownership.
+- [Checkpoint CLI](../skills/deliver-v2/references/evidence.md):
+  profile, approval, command receipts, findings, review freshness and endpoints.
+
+Individual readers remain callable, for example `/jam`, `/sentry`,
+`/coolify-logs` or `/digitalocean-db-readonly`, with a target and bounded question.
+Those calls do not create delivery tasks or authorize PRs/deployments.

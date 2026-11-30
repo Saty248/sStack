@@ -1,8 +1,13 @@
 # DeliverV2 for Columbus
 
-DeliverV2 coordinates a Columbus task using the repository's engineering rules,
-pstack's agent methods and this package's evidence/checkpoint helpers. It runs
-locally as a global skill. The workflow package stays in `sStack`.
+DeliverV2 bootstraps a Columbus task, supplies confirmed models and incident
+evidence, then runs **full poteto-mode** as its engineering execution policy.
+The same main agent follows the selected upstream playbook and skills. Columbus
+rules apply throughout, and its fresh review/repair gate controls local completion
+or requested PR creation. There is no background poteto manager.
+
+It runs locally as a global skill. The workflow package stays in `sStack`;
+the upstream pstack files remain unmodified.
 
 Use `/deliver-v2` or `$deliver-v2` when you want to select it explicitly. Normal
 skill discovery is enabled for Columbus coding requests. You do not need to
@@ -97,9 +102,9 @@ always takes precedence and includes queue time. See the
 
 | Source | Owns | Files |
 | --- | --- | --- |
-| This package | Coordination, startup model confirmation, task evidence, findings, repair/resume and endpoints | [V2 entrypoint](skills/deliver-v2/SKILL.md), [checkpoint helper](skills/deliver-v2/scripts/checkpoint.py) |
+| This package | Bootstrap, confirmed models/evidence, explicit host bindings, freshness, repair/resume and endpoints | [V2 entrypoint](skills/deliver-v2/SKILL.md), [execution adapter](skills/deliver-v2/references/poteto-execution.md), [checkpoint helper](skills/deliver-v2/scripts/checkpoint.py) |
 | Columbus | Its actual workflow, plan, module conventions, verification, reviewer policy and checked publishing | `.ai/workflow/SKILL.md`, `.agents/skills/plan/SKILL.md`, `.agents/skills/verify/SKILL.md`, `.ai/specs/engineering-review-policy.md`, `.agents/skills/create-pr/SKILL.md` |
-| pstack | Swarm, competing designs, executable challenges, proof methods and engineering principles | Existing [vendor bundle](skills/deliver/vendor/pstack/), [host/model adapter](skills/deliver-v2/references/models.md) |
+| pstack | Full poteto-mode selects engineering playbooks, workers, supporting skills, principles and quality/proof methods | [Mode](skills/deliver/vendor/pstack/skills/poteto-mode/SKILL.md), [worker contract](skills/deliver/vendor/pstack/skills/poteto-mode/worker.md), [model binding](skills/deliver-v2/references/models.md) |
 
 V2 uses the live task checkout's policy. The design audit inspected newer
 `origin/dev` at `4cd0d71648070e0fb4dfb492b6eaa34bdc994147`; an older local
@@ -108,7 +113,9 @@ checkout is not silently treated as that version or upgraded by installation.
 Personal audit/scope/test/document/finish/autopilot remain useful methods. They
 do not introduce another Columbus plan format, test selector or PR wrapper.
 Columbus owns those operations. V2 does not nest its standalone `implement`
-coordinator or a second full pstack autopilot.
+coordinator or start another autonomous lifecycle controller. Applying full
+poteto-mode means reading and following its instructions under the explicit
+adapter, not spawning a second parent or enabling global mode rules.
 
 ## Complete loop
 
@@ -120,19 +127,20 @@ flowchart TD
     request["Describe the Columbus task"] --> context["A: DeliverV2 preflight<br/>C: AGENTS + workflow"]
     context --> models{"User confirms models,<br/>effort and concurrency"}
     models --> intake["A: Jam / Sentry / Coolify / DB readers<br/>Only relevant, accessible evidence"]
-    intake --> investigation["A: audit + scope<br/>C: investigator + diagnosing-bugs<br/>P: swarm + how/why + forensics"]
+    intake --> profile["A: derive confirmed runtime profile<br/>Same parent reads full P: poteto-mode"]
+    profile --> investigation["P: select playbook + methods automatically<br/>C: investigator / diagnosing-bugs + live rules"]
     investigation --> design["C: plan + codebase-design + owning specs<br/>P: architect / arena when justified"]
     design --> approval{"User approves current scope"}
     approval -->|Revise| design
-    approval -->|Approve| implement["C: workflow + TDD + module rules<br/>P: separate workers + coding principles"]
+    approval -->|Approve| implement["Refresh profile; P: execute selected playbook<br/>C: workflow + TDD + module rules"]
     implement --> checks["C: verify + author checks + docs<br/>P: behavior / blast-radius / benchmark methods<br/>A: actual command receipts"]
-    checks --> review["C: fresh adversarial + Ponytail/debt/scaling<br/>C: fresh security when required<br/>P: optional Interrogate challenges"]
+    checks --> review["C: fresh adversarial + Ponytail/debt/scaling<br/>C: fresh security when required<br/>Outside P execution-worker profile"]
     review --> gate{"A: current-content evidence gate<br/>C: required checks and reports satisfied?"}
     checks -->|Failure| repair["Record finding / amend plan / repair"]
     gate -->|Finding or stale evidence| repair
     repair --> scope{"Material scope change?"}
     scope -->|Yes| approval
-    scope -->|No| implement
+    scope -->|No: re-enter full mode| implement
     gate -->|Pass, local task| local["A: finish + local-complete"]
     gate -->|Pass, requested PR| publish["C: create-pr + checked wrapper<br/>T3: immediately link PR"]
     publish --> remote["Read current head/base/checks/reviews"]
@@ -155,8 +163,8 @@ Before starting any child, V2 asks you to select or confirm:
 
 | Role | Use |
 | --- | --- |
-| Investigator | Repository research, independent evidence questions and Swarm workers |
-| Implementer | Approved coding slices |
+| Investigator | Repository research, read-only design and research Swarm workers |
+| Implementer | Approved coding slices, mechanical edits and author cleanup/Comment Sicko |
 | Verifier | Independent behavior execution |
 | Adversarial | Fresh correctness, complexity, debt and scaling review |
 | Security | Separate fresh security review at the required tier |
@@ -167,6 +175,11 @@ Choose one available model for ordinary roles or customize the map. Optional
 panels run only when needed. V2 lists detected providers, exact models, supported
 reasoning effort and simultaneous-worker capacity. It does not use pstack's
 Cursor defaults as if they were available here.
+
+The saved map overrides upstream model defaults, automatic effort adjustments
+and fallback chains, including inside Swarm/Arena/Interrogate. Workers use the
+role for their actual job; verification uses the confirmed verifier. Optional
+panels without models remain disabled.
 
 The saved map is shown on resume and must be reconfirmed before new agent work.
 An explicit choice already given for this run counts; a stored profile alone
@@ -180,7 +193,8 @@ parent's observed catalog; it cannot independently authenticate that catalog.
 
 ## Automatic skill selection
 
-V2 reads the relevant procedures itself. A bug with two incident links activates
+After bootstrap, poteto-mode selects and reads the relevant playbook and skills.
+A bug with two incident links activates
 different methods from a new feature without external evidence. Additional
 methods follow the actual risk, code and requested result.
 
@@ -205,7 +219,27 @@ Frequent routes include:
 Individual helper skills remain callable. Jam/Sentry's standalone metadata stays
 explicit-only, while their instructions permit authorized V2 routing. Help,
 video, personal-style, bot UI and process-maintenance methods activate for their
-actual matching tasks. Installation does not enable a second global pstack mode.
+actual matching tasks. V2 applies full mode only within its delivery session;
+installation alone does not enable a global pstack mode.
+
+### Host hooks and final review
+
+The [adapter](skills/deliver-v2/references/poteto-execution.md) declares these
+bindings before execution. They are explicit overrides, not fallback chains:
+
+| Upstream trigger | Columbus/T3 execution |
+| --- | --- |
+| Before commit: `/deslop` | Columbus author code-review, project Ponytail and selected formatting/lint/verification; no claim that Cursor's command ran |
+| Before review: `no-comments` | Bundled Comment Sicko author-cleanup role on the confirmed implementer; preserve mandatory project/legal/safety material and recheck accepted edits |
+| UI/CLI shipping: `control-ui`/`control-cli` | Confirmed verifier drives the project's actual behavior facility in the approved Test Plan; missing required proof blocks |
+| PR opening/shipping/babysitting | Columbus checked wrapper and template; parent owns T3 events; requested endpoint and authorization apply |
+
+The mode supplies engineering work, evidence and author checks. V2 then starts
+fresh canonical Columbus reviewers with their project roles and permitted
+briefing, without worker.md, the mode persona or author history. Their unchanged
+reports control the final gate. Optional Interrogate cannot discard policy or
+security findings. Findings return to the canonical plan, then full mode for
+repair, renewed evidence and new required reviewers.
 
 ## Incident evidence and access
 
@@ -249,7 +283,8 @@ every command and data shape. V2 state is separate under
 `~/.local/state/agent-workflows-v2`, or the corresponding `XDG_STATE_HOME` path.
 
 Each gate-required receipt identifies the comparison base, current relevant file
-content, plan scope/revision, model map and finding/requirement round. The file
+content, plan scope/revision, model map, execution-policy digest and
+finding/requirement round. The file
 set includes staged, unstaged and nonignored untracked work. Test/proof receipts
 come from actual command execution and retain exit status plus output hash.
 
@@ -262,6 +297,13 @@ Source changes invalidate old receipts. Ordinary staging/committing the same
 reviewed bytes does not. Appending verification results/review reports to the
 canonical plan also avoids a self-invalidating evidence loop. Requirements and
 amendments belong in their scope sections, where changes require reconciliation.
+
+`profile` verifies the pinned bundle and emits model routes plus current
+plan/base/endpoint/approval and host bindings. Generate it after confirmation,
+then refresh after approval or relevant changes. Keep any saved copy private
+outside the project. It does not interpret live Columbus policy for the parent.
+Changing the adapter, V2 references or upstream pin invalidates older receipts;
+resume and rerun required evidence rather than importing old passes.
 
 The helper detects stale/tampered artifacts but cannot authenticate approval
 messages, agent identity, a hand-written verdict or a fabricated remote read.
@@ -299,7 +341,8 @@ bug fix does not authorize posting Jam comments or changing Sentry issue status.
 | --- | --- |
 | `skills/deliver-v2/SKILL.md` | Main coordinator instructions |
 | `references/models.md` | Model choices and native/T3 mapping |
-| `references/routing.md` | Columbus ownership and full pstack selection catalog |
+| `references/poteto-execution.md` | Full-mode handoff, explicit overrides, host hooks and review boundary |
+| `references/routing.md` | Columbus ownership and mode-selected pstack catalog |
 | `references/incidents.md` | Automatic evidence routing and correlation |
 | `references/evidence.md` | Checkpoint CLI, binding, findings and observation schema |
 | `references/pr-operations.md` | Publication, event maintenance and handoff |
