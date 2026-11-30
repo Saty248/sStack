@@ -2,7 +2,7 @@
 
 DeliverV2 coordinates a Columbus task using the repository's engineering rules,
 pstack's agent methods and this package's evidence/checkpoint helpers. It runs
-locally as a global skill. The workflow package stays in `agent-workflows`.
+locally as a global skill. The workflow package stays in `sStack`.
 
 Use `/deliver-v2` or `$deliver-v2` when you want to select it explicitly. Normal
 skill discovery is enabled for Columbus coding requests. You do not need to
@@ -31,10 +31,13 @@ New V2 tasks use their own state directory. Existing V1 tasks resume through V1.
 Use Python 3.10+ and Git. Keep this clone at a stable path, then run:
 
 ```bash
-cd ~/src/agent-workflows
+cd ~/src/sStack
 python3 install.py
 python3 install.py --check
 ```
+
+For an existing installation, use its actual source folder instead. Renaming
+the GitHub repository does not require moving that folder or its global links.
 
 The default installer links all packaged skills into `~/.agents/skills`,
 `~/.cursor/skills` and `~/.claude/skills`. The optional Codex-specific location is
@@ -79,7 +82,7 @@ coordinator or a second full pstack autopilot.
 
 ## Complete loop
 
-In the diagram, A means agent-workflows, C means Columbus and P means pstack.
+In the diagram, A means sStack, C means Columbus and P means pstack.
 The linked skill map provides the exact files for each conditional route.
 
 ```mermaid

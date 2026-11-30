@@ -6,12 +6,16 @@ Keep the source clone at its existing stable path. When its working tree permits
 a normal update:
 
 ```bash
-cd ~/src/agent-workflows
+cd ~/src/sStack
 git pull --ff-only
 python3 -m unittest discover -s tests -v
 python3 install.py
 python3 install.py --check
 ```
+
+Use the actual source folder for an existing installation. The GitHub rename
+does not require moving an existing `~/src/agent-workflows` folder. Preserve it
+so the current global links continue to resolve.
 
 Inspect and preserve local modifications before pulling. Symlinks see source
 edits immediately; a fresh provider session refreshes its skill catalog.

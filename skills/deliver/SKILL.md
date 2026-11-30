@@ -8,7 +8,7 @@ description: Coordinate Columbus coding work from plan approval through local ve
 Coordinate the task; the host executes tools and resumes PR events. Read project
 instructions first. Project procedures own their checks, review tiers, plan
 format, and publishing gates. This skill supplies the sequencing and checkpoint.
-The global installation lives in agent-workflows, outside the application repo.
+The global installation lives in sStack, outside the application repo.
 Bundled pstack owns agent coordination; read the [pstack adapter](references/pstack.md)
 before delegating, rather than inventing another fan-out or review-panel process.
 

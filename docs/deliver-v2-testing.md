@@ -2,7 +2,7 @@
 
 ## Run the local suite
 
-From the agent-workflows clone:
+From the sStack clone:
 
 ```bash
 python3 -m unittest discover -s tests -v

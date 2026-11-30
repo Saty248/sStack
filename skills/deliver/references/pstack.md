@@ -71,7 +71,7 @@ rules override upstream autonomy, model fallback, and external-action defaults.
 
 ## Refresh
 
-From the agent-workflows clone, check the current bundle with:
+From the sStack clone, check the current bundle with:
 
 ```bash
 python3 skills/deliver/scripts/pstack.py --check

@@ -1,4 +1,4 @@
-# Personal agent workflows
+# sStack
 
 An approval-gated coding workflow for T3 Code. Start with a problem, review a
 concrete plan, and then let the agent implement, test, obtain independent
@@ -35,11 +35,16 @@ T3 host tools. No API keys or credentials are included.
 ## Install on Ubuntu
 
 ```bash
-git clone git@github.com:Saty248/agent-workflows.git ~/src/agent-workflows
-cd ~/src/agent-workflows
+git clone git@github.com:Saty248/sStack.git ~/src/sStack
+cd ~/src/sStack
 python3 install.py
 python3 install.py --check
 ```
+
+The command examples use a new clone at `~/src/sStack`. Existing installations
+can keep their source folder, including `~/src/agent-workflows`; the repository
+rename does not require moving it or changing checkpoint directories. Keep that
+folder in place so existing global skill links continue to work.
 
 The installer links skills into:
 - `~/.agents/skills` for shared/Codex discovery;
@@ -60,7 +65,7 @@ so its skill catalog refreshes. Run tasks in the application project, not here.
 To update:
 
 ```bash
-cd ~/src/agent-workflows
+cd ~/src/sStack
 git pull --ff-only
 python3 install.py
 python3 install.py --check
@@ -77,7 +82,7 @@ and local task checkpoints remain.
 
 ## Use the global skill for Columbus
 
-Keep this clone at `~/src/agent-workflows` and run the installer above. Open a
+Keep this clone at its stable source path and run the installer above. Open a
 conversation in your Columbus checkout or worktree and invoke `/deliver` (or
 `$deliver`, depending on the provider). No Columbus PR or repository configuration
 change is needed to install or use the global skill. A new session refreshes
