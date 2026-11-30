@@ -21,6 +21,8 @@ are wrapped automatically; workers and project scripts must also opt in. Missing
 scheduler access blocks those builds rather than silently bypassing the queue.
 See [DeliverV2 local Maven scheduling](README-deliver-v2.md#local-maven-scheduling)
 for setup requirements, queue and timeout behavior, and interception limits.
+The separate [host scheduler guide](packaging/README.md) covers installation,
+including the opt-in dynamic-memory estimate and its limitations.
 
 ## What runs where
 

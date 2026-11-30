@@ -1,0 +1,6 @@
+{
+  "min_available_bytes": 10737418240,
+  "cpu_checks": false,
+  "healthy_seconds": 30,
+  "max_wait_seconds": 3600
+}
