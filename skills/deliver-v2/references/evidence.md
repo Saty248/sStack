@@ -74,7 +74,24 @@ CP run --key proof:original-scenario -- <actual-scenario-command> <arguments>
 ```
 
 There is no shell interpolation. To use a project script, pass its executable
-and arguments. Timeout is 1–3600 seconds, default 600. The helper records argv,
+and arguments. Direct `mvn` and `./mvnw` commands are executed as
+`maven-schedule run -- <command> <arguments>`; the actual wrapped argv is
+recorded. The host must have an accessible, configured scheduler; a missing
+scheduler fails the receipt without falling back to Maven. Absolute paths to
+`mvn` and `mvnw` are rejected; use `mvn` or `./mvnw` as supported by the host
+scheduler. For project scripts that invoke Maven, arrange for the script to invoke `maven-schedule` around
+Maven; the checkpoint helper cannot detect Maven hidden inside a script or shell.
+For example, if a project wrapper accepts a command after `--`, use
+`CP run --key check:verify -- ./wrapper -- maven-schedule run -- ./mvnw verify -B`.
+Use the actual project wrapper and preserve its required behavior. Direct calls
+outside the scheduler can overlap and are not protected. Never automatically
+use the emergency override.
+
+Explicit `--timeout` is 1–3600 seconds and includes queue time. Without it,
+checkpoint runs default to 600 seconds, except a direct Maven command or an
+explicit `maven-schedule ... run` in the command arguments has no checkpoint
+timeout. The scheduler's own configured queue timeout still applies. Inspect waiting requests with
+`maven-schedule status`. The helper records argv,
 exit code, timeout, output-file hash and artifact binding. It returns failure
 for nonzero/timeout/missing executable or a source change during the command.
 Only actual command execution can create a check/proof receipt. Ordinary check

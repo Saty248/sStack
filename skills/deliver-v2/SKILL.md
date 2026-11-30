@@ -71,7 +71,16 @@ After approval:
    Coordinate independent slices with Swarm only when they can be separated.
 2. Run the checks selected by Columbus `verify`. Register the actual required
    check/proof keys and tier from project evidence. Use checkpoint `run` to
-   execute commands and retain their exit status/log hash. Observe the failing
+   execute commands and retain their exit status/log hash. For every local Maven
+   invocation (including worker and repair checks), use the host's
+   `maven-schedule run -- mvn ...` or `maven-schedule run -- ./mvnw ...`.
+   Checkpoint `run` routes direct `mvn` and `./mvnw` automatically. When a
+   project wrapper launches Maven, put `maven-schedule run --` directly before
+   the Maven command inside the wrapper invocation; a wrapper that embeds Maven
+   and cannot be adapted without changing required checks is a blocker. Do not
+   bypass an unavailable, inaccessible, timed-out or failed scheduler; report
+   the blocker. Do not use emergency override without explicit authorization.
+   Nonparticipating Maven runs are not coordinated. Observe the failing
    regression before fixing a bug; also collect the final passing evidence.
 3. Prove the task's behavior with the existing runtime/test facility. Use pstack
    blast-radius, benchmark or verification methods when applicable. An E2E

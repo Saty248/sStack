@@ -13,6 +13,15 @@ It adds per-run model confirmation, automatic Jam/Sentry evidence routing,
 Coolify and read-only PostgreSQL skills, and content-bound review/test receipts.
 The original `/deliver` and its checkpoint format remain available.
 
+## Local Maven builds in DeliverV2
+
+DeliverV2 coordinates local Maven builds through the separately installed host
+`maven-schedule` command. Direct Maven commands run through the V2 checkpoint
+are wrapped automatically; workers and project scripts must also opt in. Missing
+scheduler access blocks those builds rather than silently bypassing the queue.
+See [DeliverV2 local Maven scheduling](README-deliver-v2.md#local-maven-scheduling)
+for setup requirements, queue and timeout behavior, and interception limits.
+
 ## What runs where
 
 - `skills/deliver/SKILL.md` is the coordinator.

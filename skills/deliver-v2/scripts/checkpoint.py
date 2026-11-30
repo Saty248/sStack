@@ -349,6 +349,8 @@ def operate(args, project, directory):
         command = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
         if not command:
             raise ValueError("Supply the actual command after --")
+        command, scheduled = scheduled_command(command)
+        timeout = command_timeout(scheduled, args.timeout)
         binding = identity(project, state)
         log = directory / ("command-" + uuid.uuid4().hex + ".log")
         fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -356,11 +358,12 @@ def operate(args, project, directory):
         with os.fdopen(fd, "w") as stream:
             try:
                 result = subprocess.run(command, cwd=project, stdin=subprocess.DEVNULL,
-                                        stdout=stream, stderr=subprocess.STDOUT, timeout=args.timeout)
+                                        stdout=stream, stderr=subprocess.STDOUT, timeout=timeout)
                 code = result.returncode
             except subprocess.TimeoutExpired:
                 code, timed_out = 124, True
-            except OSError:
+            except OSError as exc:
+                stream.write(f"Unable to start command: {exc}\n")
                 code = 127
         unchanged = binding == identity(project, state)
         state["receipts"].append({"key": args.key, "binding": binding, "passed": code == 0 and unchanged,
@@ -462,6 +465,22 @@ def operate(args, project, directory):
     return state
 
 
+def scheduled_command(command):
+    """Route direct Maven commands through the shared host scheduler."""
+    executable = command[0]
+    if executable in ('mvn', './mvnw'):
+        return ['maven-schedule', 'run', '--', *command], True
+    if Path(executable).name in ('mvn', 'mvnw'):
+        raise ValueError('Use mvn or ./mvnw so the host scheduler can coordinate it')
+    is_scheduler_run = any(Path(value).name == 'maven-schedule' and 'run' in command[index + 1:]
+                           for index, value in enumerate(command))
+    return command, is_scheduler_run
+
+
+def command_timeout(scheduled, requested):
+    return requested if requested is not None else (None if scheduled else 600)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, default=Path.cwd())
@@ -492,7 +511,7 @@ def main():
     amend.add_argument("--reason", type=common.nonblank, required=True)
     run = commands.add_parser("run")
     run.add_argument("--key", required=True)
-    run.add_argument("--timeout", type=int, default=600)
+    run.add_argument("--timeout", type=int, default=None)
     run.add_argument("argv", nargs=argparse.REMAINDER)
     start = commands.add_parser("review-start")
     start.add_argument("--role", choices=["adversarial", "security", "interrogate"], required=True)
@@ -532,7 +551,7 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.task) or len(args.task) > 64:
         parser.error("Task must be a lowercase slug of at most 64 characters")
-    if args.command == "run" and not 1 <= args.timeout <= 3600:
+    if args.command == "run" and args.timeout is not None and not 1 <= args.timeout <= 3600:
         parser.error("Command timeout must be between 1 and 3600 seconds")
     try:
         project = Path(common.git(args.project.resolve(), "rev-parse", "--show-toplevel")).resolve()

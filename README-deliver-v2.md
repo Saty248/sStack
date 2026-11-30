@@ -63,6 +63,31 @@ the installed `~/.agents/skills/deliver-v2/SKILL.md` path.
 Installing skills does not register MCP servers, authenticate accounts, install
 psql, change Columbus files, create a PR or authorize a deployment.
 
+## Local Maven scheduling
+
+DeliverV2 uses the host-local `maven-schedule` command for local Maven builds,
+including tests and verification. The scheduler must be installed and configured
+separately on each host; the sStack skill installer does not install it. It queues
+participating builds and waits for the host's configured resource conditions.
+The current host policy can be memory-only. `maven-schedule status` shows the
+queue and reason for waiting. The scheduler's own queue timeout applies; it does
+not impose a runtime limit on the build.
+
+Checkpoint `run` automatically wraps direct `mvn ...` and `./mvnw ...` calls.
+Workers and scripts must also invoke `maven-schedule run -- mvn ...` or
+`maven-schedule run -- ./mvnw ...` themselves. A script that invokes Maven
+internally without the scheduler can bypass coordination; arrange the wrapper
+so that it calls the scheduler without changing required project checks. If this
+is not possible, or the scheduler is unavailable, inaccessible or times out,
+report the blocker instead of silently running Maven directly. The emergency
+override is only for explicit user authorization. Nonparticipating builds can
+still overlap; an admission check is not a hard memory limit.
+
+For scheduler-wrapped checkpoint commands, including explicit scheduler calls
+passed as wrapper arguments, no checkpoint execution timeout is applied by default; an explicit `--timeout` includes time spent in the queue.
+Other checkpoint commands retain their 600-second default. See the
+[command evidence reference](skills/deliver-v2/references/evidence.md#run-commands-and-retain-actual-results).
+
 ## Responsibilities
 
 | Source | Owns | Files |
