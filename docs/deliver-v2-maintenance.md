@@ -81,6 +81,9 @@ the same skill files exist there.
 | Receipts stale | Inspect source/untracked/partial staging/base/model/requirements/finding and execution-policy changes. Run the affected verification and new required reviews. |
 | Profile fails bundle check | Inspect local vendor changes and the pin. Preserve local work, then repair through the importer; do not bypass hashes or edit the manifest to accept unknown bytes. |
 | Cursor hook unavailable | Use the adapter's declared project hook. Missing required behavior proof remains blocked; never claim the Cursor command ran. |
+| Build seems silent | Inspect checkpoint stderr and `status.active_command`; use short resumable tool waits. Raw command logs stay private. Detailed queue state requires the updated host client. |
+| Command says another operation is active | Status remains readable. Keep one writer; wait for the current operation or reconcile its interruption before retrying. |
+| Scheduler has no service response | Inspect daemon status/journal and containment cleanup. Do not blindly retry or bypass the scheduler. The service-response timeout is separate from build duration. |
 | Report rejected | Check kickoff role, unique ID, actual selected model and unchanged code since kickoff. Launch a new fresh review when stale. |
 | Gate fails after resolving finding | Resolution starts a new evidence round. Run final checks/reviews after all related corrections/dispositions. |
 | PR observation expired | Read live PR state again. Do not change its timestamp while retaining old evidence. |

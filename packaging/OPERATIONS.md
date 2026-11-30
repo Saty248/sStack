@@ -31,6 +31,30 @@ stop/verified-cleanup/removal procedure, then install the reviewed revision.
 
 ## Status and recovery
 
+The updated client uses a 30-second service-response timeout for connection,
+submission, status and each update. The daemon normally emits an update every
+five seconds, so regular queue/build heartbeats allow a healthy command to run
+longer than 30 seconds. To change the response timeout, put the global option
+before the action: `maven-schedule --heartbeat-timeout 45 run -- mvn verify`.
+It accepts a finite positive number and does not set a build runtime limit.
+
+On a missed response the client fails and closes its connection. A responsive
+daemon cancels a waiting request or terminates the running build and verifies
+cleanup; a stalled daemon cannot guarantee immediate cleanup. Inspect its status,
+journal and cgroup before resubmitting. There is no automatic retry or bypass.
+
+DeliverV2 supplies a private `MAVEN_SCHEDULER_PROGRESS_FILE` path for structured
+client telemetry. The client writes only bounded state, wait-reason categories,
+request identity, timestamps and durations, then removes the variable from the
+build environment. Command arguments and raw logs are excluded. The checkpoint
+emits safe live progress and offers a nonblocking task-status snapshot.
+
+Deploy the updated client package on each scheduler host to enable these client
+features. Global skill links do not update root-owned service code. The socket
+request format is unchanged by this fix; the existing process-settings protocol
+still applies. Preserve configuration and use verified cleanup/removal followed
+by installation of the reviewed revision. Do not hot-replace active service code.
+
 `maven-schedule status` shows running and waiting requests, limited owner/project information, reasons, and elapsed time; it does not show arguments. Socket access is restricted to the configured group and root. An unknown or failed cleanup blocks ordinary admission. Do not remove a build cgroup or socket merely because its original PID is absent: PIDs are reused and descendants can remain.
 
 For uncertain cleanup, an administrator should stop new submissions, inspect `systemctl status maven-scheduler.service`, its journal, and the service's cgroup subtree. Identify and account for all remaining processes and separately managed containers. Stop the service only when terminating its builds is acceptable; systemd's unit uses `KillMode=control-group`. Confirm the service cgroup is absent or its `cgroup.events` reports `populated 0` before removing a stale socket or restarting. If containment or ownership cannot be established, keep the service stopped and investigate. A restart discards queued requests; it does not replay commands. No permanent scheduler history is kept.

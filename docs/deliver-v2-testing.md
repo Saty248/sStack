@@ -27,6 +27,9 @@ real cluster or establish that a real TLS handshake succeeds.
 | Maven scheduling | Direct Maven commands reach a scheduler fixture with arguments preserved; missing scheduler, failed execution, explicit timeout and absolute Maven paths fail without an unscheduled fallback |
 | Scheduler process settings | Real client-to-launcher fixture preserves nice priority and private file permissions; invalid settings are rejected before stream submission and priority is applied after UID drop |
 | Timeout routing | Ordinary argument strings retain the 600-second timeout; direct scheduler runs and explicitly flagged wrappers receive the default exemption, with explicit timeout precedence |
+| Queue responsiveness | Real checkpoint/client/server fixture emits safe queued status while raw output stays private; task status responds during the wait and competing writes fail promptly |
+| Service liveness | Silent status/submission/update and incomplete-frame reads time out; regular heartbeats keep a longer queue/build alive; invalid timeout values fail before connecting |
+| Interrupted rechecks | An incomplete new check supersedes an earlier pass; status marks abandoned parent progress stale |
 | Artifact freshness | Dirty/untracked/partially staged changes and changed receipt files invalidate evidence |
 | Publication identity | Staging/committing identical reviewed content preserves local content evidence; readiness separately checks current head/base and clean state |
 | Reviews | Fresh kickoff IDs, current artifact and configured models are required; complexity shares the adversarial run and security is separate |
@@ -61,6 +64,15 @@ systemd cases skipped. The V2 skill validator, Markdown/package tests, real glob
 link check and all 554 vendor hashes passed. The upstream bundle was unchanged.
 This run used fixture models, services and scheduler processes; it did not launch
 live LLM review agents or modify a Columbus checkout.
+
+The subsequent queued-build responsiveness fix ran 135 tests: 128 passed and
+7 privileged/systemd cases skipped. The real client/server/checkpoint regression
+exercised live queue progress, private output, concurrent status, busy mutations
+and queued cancellation without launching Maven. Client fixtures covered missing
+responses, partial frames, healthy repeated heartbeats and unavailable telemetry
+storage. The V2 validator, global link check and all 554 vendor hashes passed.
+This validates the package; deployment of the updated client on scheduler hosts
+and a live T3/Codex responsiveness check remain operational follow-up.
 
 ## Skill/package validation
 

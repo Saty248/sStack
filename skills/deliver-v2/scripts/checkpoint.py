@@ -9,12 +9,14 @@ from datetime import datetime, timezone
 import hashlib
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import re
 import stat
 import subprocess
 import sys
+import time
 import uuid
 
 SKILLS = Path(__file__).resolve().parents[2]
@@ -40,6 +42,11 @@ EXECUTION_ROLES = {
     "behavior_verification": "verifier", "arena_candidates": "arena_candidates",
     "arena_cross_judge": "arena_judge", "interrogate": "interrogate",
 }
+PROGRESS_INTERVAL = 5
+PROGRESS_FILE_ENV = "MAVEN_SCHEDULER_PROGRESS_FILE"
+PROGRESS_STATES = {"connecting", "submitted", "queued", "running", "finished",
+                   "failed", "cancelled", "timed_out", "unresponsive"}
+WAIT_REASONS = {"another_build", "healthy_interval", "cleanup", "measurement_unavailable", "resources"}
 
 
 def now():
@@ -317,6 +324,100 @@ def observation(path, state):
     return value
 
 
+def scheduler_progress(path):
+    """Read only bounded telemetry fields; raw logs remain private."""
+    try:
+        with path.open() as stream:
+            value = json.loads(stream.read(4097))
+        if not isinstance(value, dict) or value.get("state") not in PROGRESS_STATES:
+            return None
+        result = {"state": value["state"]}
+        for key in ("observed_at", "elapsed_seconds", "remaining_seconds"):
+            number = value.get(key)
+            if type(number) in (int, float) and math.isfinite(number) and number >= 0:
+                result[key] = number
+        request_id = value.get("request_id")
+        if isinstance(request_id, str) and re.fullmatch(r"[a-f0-9]{32}", request_id):
+            result["request_id"] = request_id
+        if value.get("wait_reason") in WAIT_REASONS:
+            result["wait_reason"] = value["wait_reason"]
+        return result
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def active_command(directory):
+    try:
+        value = read_json(directory / "active-command.json")
+        value["stale"] = time.time() - value["heartbeat_at"] > 30
+        return value
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def execute_command(command, project, directory, log, timeout, key, scheduled):
+    started = time.monotonic()
+    progress_path = log.with_suffix(".progress.json")
+    active_path = directory / "active-command.json"
+    env = dict(os.environ)
+    # Each command owns its telemetry file; never reuse a caller's progress target.
+    env.pop(PROGRESS_FILE_ENV, None)
+    if scheduled:
+        env[PROGRESS_FILE_ENV] = str(progress_path)
+    process = None
+    timed_out = False
+
+    def heartbeat():
+        elapsed = time.monotonic() - started
+        value = {"pid": os.getpid(), "key": key, "elapsed_seconds": elapsed,
+                 "heartbeat_at": time.time(), "log": str(log), "scheduled": scheduled}
+        progress = scheduler_progress(progress_path) if scheduled else None
+        message = f"deliver-v2: command active; elapsed={elapsed:.0f}s"
+        if progress:
+            value["scheduler"] = progress
+            message += "; scheduler=" + progress["state"]
+            if "wait_reason" in progress:
+                message += "; wait=" + progress["wait_reason"]
+            if "request_id" in progress:
+                message += "; request=" + progress["request_id"]
+            if "remaining_seconds" in progress:
+                message += f"; queue remaining={progress['remaining_seconds']:.0f}s"
+        elif scheduled:
+            message += "; awaiting scheduler status"
+        common.atomic_write(active_path, json.dumps(value) + "\n")
+        print(message, file=sys.stderr, flush=True)
+
+    try:
+        with log.open("w") as stream:
+            try:
+                process = subprocess.Popen(command, cwd=project, stdin=subprocess.DEVNULL,
+                                           stdout=stream, stderr=subprocess.STDOUT, env=env)
+                while True:
+                    heartbeat()
+                    remaining = None if timeout is None else timeout - (time.monotonic() - started)
+                    try:
+                        code = process.wait(timeout=PROGRESS_INTERVAL if remaining is None else
+                                            max(0, min(PROGRESS_INTERVAL, remaining)))
+                        break
+                    except subprocess.TimeoutExpired:
+                        if remaining is not None and time.monotonic() - started >= timeout:
+                            process.kill()
+                            process.wait()
+                            code, timed_out = 124, True
+                            break
+                heartbeat()
+            except OSError as exc:
+                stream.write(f"Unable to execute command: {exc}\n")
+                code = 127
+        return code, timed_out
+    finally:
+        if process is not None and process.poll() is None:
+            process.kill()
+            process.wait()
+        active_path.unlink(missing_ok=True)
+        progress_path.unlink(missing_ok=True)
+
+
 def operate(args, project, directory):
     path = directory / "checkpoint.json"
     if args.command == "init":
@@ -341,6 +442,7 @@ def operate(args, project, directory):
             raise ValueError("Checkpoint identity/version mismatch")
     if args.command == "status":
         result = dict(state)
+        result["active_command"] = active_command(directory)
         try:
             result["current_binding"] = identity(project, state)
             result["scope_matches"] = sha(plan_scope(state["plan"])) == state["scope_sha256"]
@@ -404,23 +506,19 @@ def operate(args, project, directory):
         binding = identity(project, state)
         log = directory / ("command-" + uuid.uuid4().hex + ".log")
         fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        timed_out = False
-        with os.fdopen(fd, "w") as stream:
-            try:
-                result = subprocess.run(command, cwd=project, stdin=subprocess.DEVNULL,
-                                        stdout=stream, stderr=subprocess.STDOUT, timeout=timeout)
-                code = result.returncode
-            except subprocess.TimeoutExpired:
-                code, timed_out = 124, True
-            except OSError as exc:
-                stream.write(f"Unable to start command: {exc}\n")
-                code = 127
+        os.close(fd)
+        item = {"key": args.key, "binding": binding, "passed": False, "at": now(),
+                "exit_code": None, "timed_out": False, "timeout_seconds": timeout,
+                "argv": command, "artifact": str(log), "artifact_sha256": None}
+        state["receipts"].append(item)
+        state["phase"] = "validating"
+        # An interrupted check must not leave an older passing receipt current.
+        common.atomic_write(path, json.dumps(state, indent=2) + "\n")
+        code, timed_out = execute_command(command, project, directory, log, timeout, args.key,
+                                         scheduled or args.scheduler_wrapper)
         unchanged = binding == identity(project, state)
-        state["receipts"].append({"key": args.key, "binding": binding, "passed": code == 0 and unchanged,
-                                  "exit_code": code, "timed_out": timed_out,
-                                  "timeout_seconds": timeout,
-                                  "content_unchanged": unchanged, "argv": command, "at": now(),
-                                  "artifact": str(log), "artifact_sha256": sha(log.read_bytes())})
+        item.update(passed=code == 0 and unchanged, exit_code=code, timed_out=timed_out,
+                    content_unchanged=unchanged, at=now(), artifact_sha256=sha(log.read_bytes()))
         state["phase"] = "validating"
     elif args.command == "review-start":
         require_approval(state)
@@ -526,10 +624,10 @@ def scheduled_command(command):
     if Path(executable).name == 'maven-schedule':
         arguments = iter(command[1:])
         for value in arguments:
-            if value == '--socket':
+            if value in ('--socket', '--heartbeat-timeout'):
                 if next(arguments, None) is None:
                     break
-            elif value.startswith('--socket='):
+            elif value.startswith(('--socket=', '--heartbeat-timeout=')):
                 continue
             else:
                 return command, value == 'run'
@@ -622,8 +720,11 @@ def main():
         if args.command == "path":
             print(directory)
             return
-        with common.locked(directory):
+        if args.command == "status":
             result = operate(args, project, directory)
+        else:
+            with common.locked(directory, blocking=False):
+                result = operate(args, project, directory)
         print(json.dumps(result, indent=2))
         if args.command == "gate" and not result["passed"]:
             return 1
@@ -631,6 +732,9 @@ def main():
             return 1
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
         parser.exit(1, str(exc) + "\n")
+    except KeyboardInterrupt:
+        print("DeliverV2 command interrupted; check status before retrying", file=sys.stderr)
+        return 130
     return 0
 
 

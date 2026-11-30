@@ -67,6 +67,14 @@ wrapper, use `--scheduler-wrapper` only for the default timeout exemption;
 explicit `--timeout` still applies. A missing/failed scheduler is a blocker, not
 permission to bypass it or use emergency override. Project `verify` owns checks.
 
+Use resumable command sessions with an initial yield of 1–10 seconds and one
+short wait per tool call, at most 10 seconds. Return control to the main agent
+between waits; do not await an entire queue/build inside one tool script. While
+queued, give a brief update every 30–60 seconds and answer user steering before
+waiting again. Keep the command monitored rather than detaching it. Checkpoint
+`run` emits safe progress on stderr and keeps raw logs private; `status` stays
+readable during execution. Read [command monitoring](references/evidence.md#live-progress-and-responsive-waits).
+
 Record actual commands/proofs, task-type completion evidence and owning docs.
 Apply the adapter's declared host hooks for Cursor-only commands. Do not claim
 an unavailable `/deslop`, control tool, role type or model was used. An absent

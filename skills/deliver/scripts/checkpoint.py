@@ -60,12 +60,15 @@ def atomic_write(path, text):
 
 
 @contextmanager
-def locked(directory):
+def locked(directory, *, blocking=True):
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(directory, 0o700)
     fd = os.open(directory / ".lock", os.O_CREAT | os.O_RDWR, 0o600)
     with os.fdopen(fd, "w") as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+        except BlockingIOError as exc:
+            raise ValueError("Another checkpoint operation is active; use status while it finishes") from exc
         yield
 
 

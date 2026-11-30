@@ -80,6 +80,20 @@ The current host policy can be memory-only. `maven-schedule status` shows the
 queue and reason for waiting. The scheduler's own queue timeout applies; it does
 not impose a runtime limit on the build.
 
+Queue waits now show safe progress on the checkpoint command's stderr about
+every five seconds. Task `status` stays readable during execution, including
+elapsed time and current scheduler state when the updated client supplies it.
+Raw logs remain private. Agents use resumable command sessions with short waits
+and give chat updates every 30–60 seconds while queued.
+
+The scheduler client fails after 30 seconds without a service response. Healthy
+queue/build heartbeats keep it alive beyond that interval; this is not a build
+runtime cap. A stalled connection requires checking service cleanup before retry.
+Detailed telemetry and liveness detection require the updated host client;
+updating global skills alone does not replace `/opt/maven-scheduler`. Read
+[live command monitoring](skills/deliver-v2/references/evidence.md#live-progress-and-responsive-waits)
+and the [scheduler operations guide](packaging/OPERATIONS.md#status-and-recovery).
+
 Checkpoint `run` automatically wraps direct `mvn ...` and `./mvnw ...` calls.
 Workers and scripts must also invoke `maven-schedule run -- mvn ...` or
 `maven-schedule run -- ./mvnw ...` themselves. A script that invokes Maven

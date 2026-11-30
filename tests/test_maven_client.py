@@ -2,6 +2,7 @@ import os
 import json
 from pathlib import Path
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,7 @@ import unittest
 
 from maven_scheduler.server import RequestHandler
 from maven_scheduler.coordinator import Coordinator
+from maven_scheduler import protocol
 
 
 class FakeGroups:
@@ -35,6 +37,102 @@ class FinishedCoordinator:
 
 
 class ClientTests(unittest.TestCase):
+    def scripted_client(self, action, respond, *, progress=True):
+        with tempfile.TemporaryDirectory(prefix='maven-heartbeat-') as tmp:
+            root = Path(tmp)
+            path = str(root / 'socket')
+            progress_path = root / 'progress.json'
+            if progress == 'unwritable':
+                progress_path = root / 'missing/progress.json'
+            with socket.socket(socket.AF_UNIX) as listener:
+                listener.bind(path)
+                listener.listen(1)
+                errors = []
+                def serve():
+                    streams = ()
+                    try:
+                        conn, _ = listener.accept()
+                        with conn:
+                            conn.settimeout(3)
+                            request = protocol.receive(conn)
+                            if action == 'run':
+                                streams = protocol.receive_streams(conn)
+                                self.assertNotIn('MAVEN_SCHEDULER_PROGRESS_FILE', request['env'])
+                            respond(conn)
+                    except Exception as exc:
+                        errors.append(exc)
+                    finally:
+                        for fd in streams:
+                            os.close(fd)
+                worker = threading.Thread(target=serve, daemon=True)
+                worker.start()
+                command = [sys.executable, '-m', 'maven_scheduler.client', '--socket', path,
+                           '--heartbeat-timeout', '.2', action]
+                if action == 'run':
+                    command += ['--', 'mvn', 'verify']
+                env = dict(os.environ)
+                env.pop('MAVEN_SCHEDULER_PROGRESS_FILE', None)
+                if progress:
+                    env['MAVEN_SCHEDULER_PROGRESS_FILE'] = str(progress_path)
+                try:
+                    result = subprocess.run(command, env=env, stdin=subprocess.DEVNULL,
+                                            text=True, capture_output=True, timeout=4)
+                finally:
+                    worker.join(4)
+                self.assertFalse(worker.is_alive())
+                self.assertEqual(errors, [])
+                value = json.loads(progress_path.read_text()) if progress_path.exists() else None
+                mode = progress_path.stat().st_mode & 0o777 if progress_path.exists() else None
+                return result, value, mode
+
+    def test_missing_service_responses_and_partial_frames_fail_promptly(self):
+        for action, partial, ack in (('status', False, False), ('status', True, False),
+                                     ('run', False, False), ('run', False, True)):
+            with self.subTest(action=action, partial=partial, ack=ack):
+                def stall(conn):
+                    if ack:
+                        protocol.send(conn, {'id': 'a' * 32})
+                    elif partial:
+                        conn.sendall(struct.pack('!I', 20) + b'{')
+                    self.assertEqual(conn.recv(1), b'')
+                result, progress, _ = self.scripted_client(action, stall)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('no service response', result.stderr)
+                if action == 'run':
+                    self.assertEqual(progress['state'], 'unresponsive')
+
+    def test_heartbeats_keep_long_queue_and_build_alive_and_status_is_private(self):
+        def respond(conn):
+            protocol.send(conn, {'id': 'b' * 32})
+            for index in range(8):
+                protocol.send(conn, {'update': {'reason': 'available memory secret-output',
+                                               'elapsed_seconds': index,
+                                               'remaining_seconds': 20 - index if index < 4 else None}})
+                time.sleep(.05)
+            protocol.send(conn, {'result': {'state': 'finished', 'returncode': 0}})
+        result, progress, mode = self.scripted_client('run', respond)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(progress['state'], 'finished')
+        self.assertEqual(progress['request_id'], 'b' * 32)
+        self.assertEqual(mode, 0o600)
+        self.assertNotIn('secret-output', json.dumps(progress))
+
+    def test_unavailable_telemetry_file_does_not_abort_a_responsive_build(self):
+        def respond(conn):
+            protocol.send(conn, {'id': 'c' * 32})
+            protocol.send(conn, {'result': {'state': 'finished', 'returncode': 0}})
+        result, progress, _ = self.scripted_client('run', respond, progress='unwritable')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIsNone(progress)
+        self.assertIn('progress file unavailable', result.stderr)
+
+    def test_invalid_heartbeat_timeouts_are_rejected(self):
+        for value in ('0', '-1', 'nan', 'inf'):
+            result = subprocess.run([sys.executable, '-m', 'maven_scheduler.client',
+                                     '--heartbeat-timeout', value, 'status'],
+                                    text=True, capture_output=True, timeout=3)
+            self.assertEqual(result.returncode, 2)
+
     def test_build_preserves_client_priority_and_private_file_permissions(self):
         with tempfile.TemporaryDirectory(prefix='maven-context-') as tmp:
             root = Path(tmp)

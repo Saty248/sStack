@@ -111,7 +111,7 @@ use the emergency override.
 
 Explicit `--timeout` is 1–3600 seconds and includes queue time. Without it,
 checkpoint runs default to 600 seconds. Direct Maven commands, direct
-`maven-schedule run` commands (including their `--socket` option), and wrappers
+`maven-schedule run` commands (including their `--socket` and `--heartbeat-timeout` options), and wrappers
 explicitly marked with `--scheduler-wrapper` have no default checkpoint timeout.
 Merely including scheduler-like words in arguments does not change the timeout.
 The wrapper flag does not schedule a command; the caller must ensure the wrapper
@@ -127,6 +127,50 @@ failures remain in history; the latest outcome for a requirement wins.
 Command output stays private and can still contain sensitive runtime output.
 Inspect/redact only relevant excerpts before sharing. Do not put API tokens,
 passwords or credential-bearing URLs in argv. This helper is not a process sandbox.
+
+### Live progress and responsive waits
+
+`run` prints a flushed progress line on stderr immediately and about every five
+seconds. Stdout remains the final checkpoint JSON. Raw command output remains in
+the private 0600 log. Live lines contain elapsed time and, with the updated
+scheduler client, bounded queued/running state, wait reason, request ID and queue
+time remaining. They never copy raw log text or command arguments.
+
+The checkpoint passes a unique private `MAVEN_SCHEDULER_PROGRESS_FILE` to its
+scheduled command. The client atomically publishes a small status record there
+and removes this variable from the environment sent to the build. The parent
+validates allowed fields before displaying them. Older clients or wrappers that
+discard the variable still get generic command-alive updates; they cannot supply
+detailed queue telemetry. Update the host client for the heartbeat timeout too.
+
+Run commands through a host-managed resumable session. Use an initial yield of
+1–10 seconds and at most one wait of 10 seconds per tool call. Return control to
+the main agent between waits, answer user steering and report current queue
+status every 30–60 seconds. Do not put the entire wait loop inside one tool call
+or detach it with shell backgrounding. T3 controls message delivery; short waits
+give the agent opportunities to respond without claiming instant interruption.
+This is command monitoring, separate from the PR event watch.
+
+`CP status` reads the last atomic checkpoint without waiting for the command's
+exclusive lock. `active_command` shows elapsed time, private log path and the
+latest scheduler telemetry while executing. Its `stale` flag marks a parent
+heartbeat older than 30 seconds. Status is advisory, not proof of completion.
+Competing state-changing operations fail promptly with a busy message. V1's
+default locking behavior is unchanged.
+
+A pending failed receipt is persisted before execution. An interrupted recheck
+cannot reuse an older pass. Only a completed successful run on the unchanged
+artifact can replace it with passing evidence. Rerun the check after reconciling
+an interruption; do not edit a pending receipt into a pass.
+
+The client defaults to a 30-second service-response timeout, including status
+and initial submission. Override with the global option before `run`, for example
+`maven-schedule --heartbeat-timeout 45 run -- mvn verify`. Regular service
+updates keep a healthy queue/build alive for longer than that interval. A missed
+response closes the connection and fails the check. The daemon normally observes
+disconnect and cancels/terminates its request; a stalled daemon cannot promise
+immediate cleanup. Inspect service status and containment before retrying.
+There is no automatic retry, emergency override or new build runtime limit.
 
 ## Fresh review reports
 

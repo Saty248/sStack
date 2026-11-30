@@ -255,7 +255,10 @@ class DeliverV2Tests(unittest.TestCase):
         spec.loader.exec_module(checkpoint)
         for argv in (['maven-schedule', 'run', '--', './mvnw', 'verify'],
                      ['/usr/local/bin/maven-schedule', '--socket', '/tmp/queue.sock', 'run', '--', 'mvn', 'test'],
-                     ['maven-schedule', '--socket=/tmp/queue.sock', 'run', '--', 'mvn', 'verify']):
+                     ['maven-schedule', '--socket=/tmp/queue.sock', 'run', '--', 'mvn', 'verify'],
+                     ['maven-schedule', '--heartbeat-timeout', '30', 'run', '--', 'mvn', 'verify'],
+                     ['maven-schedule', '--heartbeat-timeout=30', '--socket', '/tmp/queue.sock',
+                      'run', '--', 'mvn', 'verify']):
             with self.subTest(argv=argv):
                 command, scheduled = checkpoint.scheduled_command(argv)
                 self.assertEqual(command, argv)
