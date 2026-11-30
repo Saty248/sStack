@@ -67,7 +67,9 @@ psql, change Columbus files, create a PR or authorize a deployment.
 
 DeliverV2 uses the host-local `maven-schedule` command for local Maven builds,
 including tests and verification. The scheduler must be installed and configured
-separately on each host; the sStack skill installer does not install it. It queues
+separately on each host; the sStack skill installer does not install it. See the
+[host scheduler guide](packaging/README.md) for installation and dynamic-memory
+configuration. It queues
 participating builds and waits for the host's configured resource conditions.
 The current host policy can be memory-only. `maven-schedule status` shows the
 queue and reason for waiting. The scheduler's own queue timeout applies; it does
