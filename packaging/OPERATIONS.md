@@ -18,6 +18,17 @@ Measure representative compile, test, and verify workloads, including host-wide 
 
 Users can source `/opt/maven-scheduler/shell-integration.sh` for opt-in `mvn` and `mvnw` functions. `mvnw` is a helper that runs the local `./mvnw` through the scheduler; a direct `./mvnw` bypasses it. Other shells, tools, agents, absolute paths, and `command mvn` must explicitly opt in. `maven-schedule run --override -- mvn ...` skips the queue and resource checks, warns the caller, and may overlap an ordinary build.
 
+The client captures its nice value and umask for each request. These settings
+reach the actual contained build, not only the queueing client. They are applied
+after the launcher drops user privileges. A denied priority change fails the
+build without granting privileges or selecting a different setting. Other
+process attributes, such as shell resource limits, are not forwarded.
+
+When updating this protocol, deploy matching client and daemon revisions after
+accounting for running builds. Old run messages without process settings are
+rejected. Do not hot-replace an active service's code: use the documented
+stop/verified-cleanup/removal procedure, then install the reviewed revision.
+
 ## Status and recovery
 
 `maven-schedule status` shows running and waiting requests, limited owner/project information, reasons, and elapsed time; it does not show arguments. Socket access is restricted to the configured group and root. An unknown or failed cleanup blocks ordinary admission. Do not remove a build cgroup or socket merely because its original PID is absent: PIDs are reused and descendants can remain.

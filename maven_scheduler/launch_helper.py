@@ -21,6 +21,10 @@ def main():
         os.setuid(account.pw_uid)
     elif os.geteuid() != account.pw_uid:
         raise PermissionError('cannot switch to requested account')
+    # Apply priority only as the authenticated user. A claimed negative nice
+    # value must not gain privileges from the root coordinator.
+    os.setpriority(os.PRIO_PROCESS, 0, request['nice'])
+    os.umask(request['umask'])
     os.chdir(request['cwd'])
     os.execvpe(request['argv'][0], request['argv'], request['env'])
 

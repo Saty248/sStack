@@ -28,21 +28,21 @@ class Coordinator:
         view_validator()
         self.groups.reconcile()
 
-    def submit(self, owner, project, uid, argv, env, *, stdin=None, stdout=None, stderr=None,
+    def submit(self, owner, project, uid, argv, env, *, nice, umask, stdin=None, stdout=None, stderr=None,
                override=False):
         with self.lock:
             request_id = self.queue.submit(owner, project, override=override)
-            self.pending[request_id] = (uid, project, argv, env, stdin, stdout, stderr)
+            self.pending[request_id] = (uid, project, argv, env, nice, umask, stdin, stdout, stderr)
             if override:
                 self._launch(request_id)
             return request_id
 
     def _launch(self, request_id):
         try:
-            uid, project, argv, env, stdin, stdout, stderr = self.pending.pop(request_id)
+            uid, project, argv, env, nice, umask, stdin, stdout, stderr = self.pending.pop(request_id)
             self.processes[request_id] = self.launcher(
                 self.groups, request_id, uid, project, argv, env,
-                stdin=stdin, stdout=stdout, stderr=stderr)
+                nice=nice, umask=umask, stdin=stdin, stdout=stdout, stderr=stderr)
         except Exception:
             # A launch failure can leave an untracked process or cgroup.
             self._record(request_id, {'state': 'failed', 'reason': 'launch or cleanup failed'})

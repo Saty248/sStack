@@ -49,7 +49,7 @@ class CoordinatorTests(unittest.TestCase):
         self.coordinator = Coordinator(self.groups, lambda: (True, 'healthy'), 30, 1,
                                        clock=lambda: self.now, launcher=launcher, view_validator=lambda: None)
     def submit(self):
-        return self.coordinator.submit('alice', '/project', 1, ['mvn', '-Dpassword=secret'], {})
+        return self.coordinator.submit('alice', '/project', 1, ['mvn', '-Dpassword=secret'], {}, nice=10, umask=0o077)
     def test_status_reports_memory_only_policy(self):
         coordinator = Coordinator(Groups(), lambda: (True, 'healthy'), 30, 1,
                                   clock=lambda: self.now, view_validator=lambda: None,
@@ -129,7 +129,7 @@ class CoordinatorTests(unittest.TestCase):
         self.coordinator.tick()
         self.now = 1
         self.coordinator.tick()
-        override = self.coordinator.submit('bob', '/project', 1, ['mvn'], {}, override=True)
+        override = self.coordinator.submit('bob', '/project', 1, ['mvn'], {}, nice=10, umask=0o077, override=True)
         self.assertEqual([r for r, _ in self.launched], [ordinary, override])
         running = self.coordinator.status()['running']
         self.assertEqual([r['override'] for r in running], [False, True])

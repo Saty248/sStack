@@ -23,6 +23,8 @@ real cluster or establish that a real TLS handshake succeeds.
 | Scope | New executable scope needs reconciliation; execution-only plan reports/checkboxes preserve current receipts |
 | Commands | Missing/failing/changed-during-run commands cannot satisfy the gate; latest failures override earlier passes |
 | Maven scheduling | Direct Maven commands reach a scheduler fixture with arguments preserved; missing scheduler, failed execution, explicit timeout and absolute Maven paths fail without an unscheduled fallback |
+| Scheduler process settings | Real client-to-launcher fixture preserves nice priority and private file permissions; invalid settings are rejected before stream submission and priority is applied after UID drop |
+| Timeout routing | Ordinary argument strings retain the 600-second timeout; direct scheduler runs and explicitly flagged wrappers receive the default exemption, with explicit timeout precedence |
 | Artifact freshness | Dirty/untracked/partially staged changes and changed receipt files invalidate evidence |
 | Publication identity | Staging/committing identical reviewed content preserves local content evidence; readiness separately checks current head/base and clean state |
 | Reviews | Fresh kickoff IDs, current artifact and configured models are required; complexity shares the adversarial run and security is separate |

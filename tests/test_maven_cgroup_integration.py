@@ -64,7 +64,7 @@ assert not healthy and 'estimated dynamic memory headroom' in reason, (healthy, 
             request = 'f' * 32
             process = launch(groups, request, os.getuid(), '/tmp',
                              ['/bin/sh', '-c', 'setsid sleep 30 >/dev/null 2>&1 & exit 0'],
-                             {'PATH': '/usr/bin:/bin'})
+                             {'PATH': '/usr/bin:/bin'}, nice=os.getpriority(os.PRIO_PROCESS, 0), umask=0o077)
             try:
                 assert process.wait(timeout=5) == 0
                 assert groups.populated(request), 'detached child escaped tracking'

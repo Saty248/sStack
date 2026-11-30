@@ -10,7 +10,7 @@ class LaunchError(Exception):
     pass
 
 
-def prepare_payload(uid, cwd, argv, env):
+def prepare_payload(uid, cwd, argv, env, *, nice, umask):
     """Validate and serialize before a request can reserve admission."""
     if type(uid) is not int or uid < 0 or not isinstance(cwd, str) or not os.path.isabs(cwd):
         raise LaunchError('invalid identity or working directory')
@@ -18,15 +18,20 @@ def prepare_payload(uid, cwd, argv, env):
         raise LaunchError('invalid argument vector')
     if not isinstance(env, dict) or any(not isinstance(k, str) or not isinstance(v, str) or not k or '=' in k or '\0' in k or '\0' in v for k, v in env.items()):
         raise LaunchError('invalid environment')
-    payload = json.dumps({'uid': uid, 'cwd': cwd, 'argv': argv, 'env': env}).encode()
+    if type(nice) is not int or not -20 <= nice <= 19:
+        raise LaunchError('nice must be an integer between -20 and 19')
+    if type(umask) is not int or not 0 <= umask <= 0o777:
+        raise LaunchError('umask must be an integer between 0 and 0o777')
+    payload = json.dumps({'uid': uid, 'cwd': cwd, 'argv': argv, 'env': env,
+                          'nice': nice, 'umask': umask}).encode()
     if len(payload) > 1048576:
         raise LaunchError('launch request too large')
     return payload
 
 
-def launch(groups, request_id, uid, cwd, argv, env, stdin=None, stdout=None, stderr=None):
+def launch(groups, request_id, uid, cwd, argv, env, *, nice, umask, stdin=None, stdout=None, stderr=None):
     """Launch after cgroup attachment; uid comes from authenticated peer credentials."""
-    payload = prepare_payload(uid, cwd, argv, env)
+    payload = prepare_payload(uid, cwd, argv, env, nice=nice, umask=umask)
     helper = Path(__file__).resolve().with_name('launch_helper.py')
     groups.create(request_id)
     read_fd, write_fd = os.pipe()

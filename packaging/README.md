@@ -10,6 +10,21 @@ The proposed systemd unit uses `Delegate=yes` and `KillMode=control-group` so th
 
 The intended explicit client commands are `maven-schedule status`, `maven-schedule run -- mvn verify`, and `maven-schedule run -- ./mvnw verify`. `--override` before `--` bypasses queue and health checks and can overlap an ordinary build. Direct `mvn`, `./mvnw`, other paths, and tools that invoke Maven internally bypass this service unless explicitly integrated. No application repository needs modification.
 
+Each run captures the client's nice value and umask. The contained launcher
+applies them after dropping to the authenticated user's identity, so an outer
+`nice -n 19 maven-schedule run -- mvn verify` also lowers the actual build's
+priority and a private umask remains private. The daemon's own settings are not
+changed. Linux `/proc/self/status` must expose the client's Umask field. Invalid
+settings are rejected; if the user's OS permissions cannot apply a requested
+priority, the build fails rather than inheriting a different priority silently.
+The service does not grant priority-boost privileges.
+
+Update the installed client and daemon together. Run requests now require nice
+and umask fields; mixed versions are rejected instead of inventing defaults.
+Installed service code is copied into `/opt/maven-scheduler`, so pulling this
+repository does not update a running host service. Follow the controlled
+stop/cleanup/reinstall procedure with administrator authorization.
+
 For rollback, stop the unit and verify its full cgroup is empty before removing scheduler-owned package and unit files; do not remove a group or files shared with other services. Restarting or removing the service while builds run terminates those builds. Preserve the configuration until it is no longer needed for review.
 
 For a staging-only rehearsal, run `python3 packaging/install_scheduler.py --destdir /tmp/scheduler-stage` with an empty destination. Host installation would require administrator access and `python3 packaging/install_scheduler.py`; review the bundle and target paths first. The installer refuses existing scheduler files and does not create the participant group or configuration. It must be run from a trusted root-owned checkout on the host.

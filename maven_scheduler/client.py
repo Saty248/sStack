@@ -8,6 +8,18 @@ import sys
 from . import protocol
 
 
+def current_umask():
+    """Read Linux's process mask without briefly changing a process-wide setting."""
+    with open('/proc/self/status', encoding='ascii') as stream:
+        for line in stream:
+            if line.startswith('Umask:'):
+                value = int(line.split(':', 1)[1].strip(), 8)
+                if 0 <= value <= 0o777:
+                    return value
+                break
+    raise ValueError('cannot read the client umask from /proc/self/status')
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--socket', default='/run/maven-scheduler/scheduler.sock')
@@ -33,7 +45,8 @@ def main(argv=None):
                 print(json.dumps(response['status'], indent=2))
                 return 0
             protocol.send(sock, {'action': 'run', 'cwd': os.getcwd(), 'argv': command,
-                                 'env': dict(os.environ), 'override': args.override})
+                                 'env': dict(os.environ), 'override': args.override,
+                                 'nice': os.getpriority(os.PRIO_PROCESS, 0), 'umask': current_umask()})
             protocol.send_streams(sock, (0, 1, 2))
             response = protocol.receive(sock)
             if 'id' not in response:

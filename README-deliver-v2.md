@@ -85,9 +85,12 @@ report the blocker instead of silently running Maven directly. The emergency
 override is only for explicit user authorization. Nonparticipating builds can
 still overlap; an admission check is not a hard memory limit.
 
-For scheduler-wrapped checkpoint commands, including explicit scheduler calls
-passed as wrapper arguments, no checkpoint execution timeout is applied by default; an explicit `--timeout` includes time spent in the queue.
-Other checkpoint commands retain their 600-second default. See the
+Direct Maven commands and direct `maven-schedule run` commands have no default
+checkpoint execution timeout. For a project wrapper that invokes the scheduler,
+pass checkpoint `run --scheduler-wrapper`; argument strings alone do not disable
+the timeout. The flag does not insert the scheduler or prove that a wrapper uses
+it. Other commands retain their 600-second default. An explicit `--timeout`
+always takes precedence and includes queue time. See the
 [command evidence reference](skills/deliver-v2/references/evidence.md#run-commands-and-retain-actual-results).
 
 ## Responsibilities

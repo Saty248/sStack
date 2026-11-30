@@ -181,16 +181,46 @@ class DeliverV2Tests(unittest.TestCase):
             self.assertTrue(result['receipts'][-1]['timed_out'])
             self.assertEqual(result['receipts'][-1]['exit_code'], 124)
 
-    def test_timeout_policy_includes_wrapped_scheduler(self):
+    def test_timeout_policy_recognizes_only_direct_scheduler_runs(self):
         spec = importlib.util.spec_from_file_location('checkpoint_v2_test', CHECKPOINT)
         checkpoint = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(checkpoint)
-        command, scheduled = checkpoint.scheduled_command(['./wrapper', '--', 'maven-schedule', 'run', '--', './mvnw', 'verify'])
-        self.assertEqual(command[0], './wrapper')
-        self.assertTrue(scheduled)
-        self.assertIsNone(checkpoint.command_timeout(scheduled, None))
-        self.assertEqual(checkpoint.command_timeout(scheduled, 120), 120)
+        for argv in (['maven-schedule', 'run', '--', './mvnw', 'verify'],
+                     ['/usr/local/bin/maven-schedule', '--socket', '/tmp/queue.sock', 'run', '--', 'mvn', 'test'],
+                     ['maven-schedule', '--socket=/tmp/queue.sock', 'run', '--', 'mvn', 'verify']):
+            with self.subTest(argv=argv):
+                command, scheduled = checkpoint.scheduled_command(argv)
+                self.assertEqual(command, argv)
+                self.assertTrue(scheduled)
+                self.assertIsNone(checkpoint.command_timeout(scheduled, None))
+                self.assertEqual(checkpoint.command_timeout(scheduled, 120), 120)
         self.assertEqual(checkpoint.command_timeout(False, None), 600)
+
+    def test_unrelated_arguments_do_not_disable_timeout(self):
+        spec = importlib.util.spec_from_file_location('checkpoint_v2_test', CHECKPOINT)
+        checkpoint = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(checkpoint)
+        for argv in ([sys.executable, 'inspect_args.py', 'maven-schedule', 'run'],
+                     ['./wrapper', '--', 'maven-schedule', 'run', '--', './mvnw', 'verify'],
+                     ['maven-schedule', '--socket', 'run', 'status']):
+            with self.subTest(argv=argv):
+                command, scheduled = checkpoint.scheduled_command(argv)
+                self.assertEqual(command, argv)
+                self.assertFalse(scheduled)
+                self.assertEqual(checkpoint.command_timeout(scheduled, None), 600)
+
+    def test_scheduler_wrapper_timeout_requires_explicit_flag(self):
+        self.start()
+        result = self.cp('run', '--key', 'check:verify', '--', sys.executable, '-c', 'pass',
+                         'maven-schedule', 'run')
+        self.assertEqual(result['receipts'][-1]['timeout_seconds'], 600)
+        result = self.cp('run', '--key', 'check:verify', '--scheduler-wrapper', '--',
+                         sys.executable, '-c', 'pass', 'maven-schedule', 'run')
+        self.assertIsNone(result['receipts'][-1]['timeout_seconds'])
+        result = self.cp('run', '--key', 'check:verify', '--scheduler-wrapper', '--timeout', '1', '--',
+                         sys.executable, '-c', 'import time; time.sleep(2)', ok=False)
+        self.assertEqual(result['receipts'][-1]['timeout_seconds'], 1)
+        self.assertTrue(result['receipts'][-1]['timed_out'])
 
     def test_missing_scheduler_fails_without_running_maven(self):
         self.start()

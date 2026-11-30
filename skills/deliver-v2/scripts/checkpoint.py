@@ -350,7 +350,7 @@ def operate(args, project, directory):
         if not command:
             raise ValueError("Supply the actual command after --")
         command, scheduled = scheduled_command(command)
-        timeout = command_timeout(scheduled, args.timeout)
+        timeout = command_timeout(scheduled or args.scheduler_wrapper, args.timeout)
         binding = identity(project, state)
         log = directory / ("command-" + uuid.uuid4().hex + ".log")
         fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -368,6 +368,7 @@ def operate(args, project, directory):
         unchanged = binding == identity(project, state)
         state["receipts"].append({"key": args.key, "binding": binding, "passed": code == 0 and unchanged,
                                   "exit_code": code, "timed_out": timed_out,
+                                  "timeout_seconds": timeout,
                                   "content_unchanged": unchanged, "argv": command, "at": now(),
                                   "artifact": str(log), "artifact_sha256": sha(log.read_bytes())})
         state["phase"] = "validating"
@@ -472,9 +473,17 @@ def scheduled_command(command):
         return ['maven-schedule', 'run', '--', *command], True
     if Path(executable).name in ('mvn', 'mvnw'):
         raise ValueError('Use mvn or ./mvnw so the host scheduler can coordinate it')
-    is_scheduler_run = any(Path(value).name == 'maven-schedule' and 'run' in command[index + 1:]
-                           for index, value in enumerate(command))
-    return command, is_scheduler_run
+    if Path(executable).name == 'maven-schedule':
+        arguments = iter(command[1:])
+        for value in arguments:
+            if value == '--socket':
+                if next(arguments, None) is None:
+                    break
+            elif value.startswith('--socket='):
+                continue
+            else:
+                return command, value == 'run'
+    return command, False
 
 
 def command_timeout(scheduled, requested):
@@ -512,6 +521,8 @@ def main():
     run = commands.add_parser("run")
     run.add_argument("--key", required=True)
     run.add_argument("--timeout", type=int, default=None)
+    run.add_argument("--scheduler-wrapper", action="store_true",
+                     help="Wrapper invokes maven-schedule; omit the default checkpoint timeout (does not wrap Maven)")
     run.add_argument("argv", nargs=argparse.REMAINDER)
     start = commands.add_parser("review-start")
     start.add_argument("--role", choices=["adversarial", "security", "interrogate"], required=True)

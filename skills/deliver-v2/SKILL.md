@@ -78,6 +78,9 @@ After approval:
    project wrapper launches Maven, put `maven-schedule run --` directly before
    the Maven command inside the wrapper invocation; a wrapper that embeds Maven
    and cannot be adapted without changing required checks is a blocker. Do not
+   infer scheduling from arbitrary arguments. Pass checkpoint `--scheduler-wrapper`
+   only when the actual wrapper invokes the scheduler and needs the default
+   timeout exemption; explicit `--timeout` still applies. Do not
    bypass an unavailable, inaccessible, timed-out or failed scheduler; report
    the blocker. Do not use emergency override without explicit authorization.
    Nonparticipating Maven runs are not coordinated. Observe the failing

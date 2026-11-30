@@ -58,10 +58,11 @@ class RequestHandler:
             if request.get('action') == 'status' and set(request) == {'action'}:
                 protocol.send(conn, {'status': self.coordinator.status()})
                 return
-            required = {'action', 'cwd', 'argv', 'env', 'override'}
+            required = {'action', 'cwd', 'argv', 'env', 'override', 'nice', 'umask'}
             if set(request) != required or request.get('action') != 'run':
                 raise protocol.ProtocolError('invalid request')
             cwd, argv, env, override = (request[k] for k in ('cwd', 'argv', 'env', 'override'))
+            nice, umask = request['nice'], request['umask']
             if (not isinstance(cwd, str) or not os.path.isabs(cwd) or '\0' in cwd
                     or not isinstance(argv, list) or not argv
                     or any(not isinstance(a, str) or '\0' in a for a in argv)
@@ -71,11 +72,12 @@ class RequestHandler:
                     or type(override) is not bool):
                 raise protocol.ProtocolError('invalid build request')
             try:
-                prepare_payload(uid, cwd, argv, env)
+                prepare_payload(uid, cwd, argv, env, nice=nice, umask=umask)
             except LaunchError as exc:
                 raise protocol.ProtocolError(str(exc)) from exc
             streams = protocol.receive_streams(conn)
             request_id = self.coordinator.submit(owner, cwd, uid, argv, env,
+                                                 nice=nice, umask=umask,
                                                  stdin=streams[0], stdout=streams[1],
                                                  stderr=streams[2], override=override)
             protocol.send(conn, {'id': request_id, 'override': override})

@@ -82,17 +82,22 @@ scheduler fails the receipt without falling back to Maven. Absolute paths to
 scheduler. For project scripts that invoke Maven, arrange for the script to invoke `maven-schedule` around
 Maven; the checkpoint helper cannot detect Maven hidden inside a script or shell.
 For example, if a project wrapper accepts a command after `--`, use
-`CP run --key check:verify -- ./wrapper -- maven-schedule run -- ./mvnw verify -B`.
+`CP run --key check:verify --scheduler-wrapper -- ./wrapper -- maven-schedule run -- ./mvnw verify -B`.
 Use the actual project wrapper and preserve its required behavior. Direct calls
 outside the scheduler can overlap and are not protected. Never automatically
 use the emergency override.
 
 Explicit `--timeout` is 1–3600 seconds and includes queue time. Without it,
-checkpoint runs default to 600 seconds, except a direct Maven command or an
-explicit `maven-schedule ... run` in the command arguments has no checkpoint
-timeout. The scheduler's own configured queue timeout still applies. Inspect waiting requests with
+checkpoint runs default to 600 seconds. Direct Maven commands, direct
+`maven-schedule run` commands (including their `--socket` option), and wrappers
+explicitly marked with `--scheduler-wrapper` have no default checkpoint timeout.
+Merely including scheduler-like words in arguments does not change the timeout.
+The wrapper flag does not schedule a command; the caller must ensure the wrapper
+actually invokes the scheduler. An explicit timeout always takes precedence.
+The scheduler's own configured queue timeout still applies. Inspect waiting requests with
 `maven-schedule status`. The helper records argv,
-exit code, timeout, output-file hash and artifact binding. It returns failure
+exit code, `timeout_seconds` (`null` for no checkpoint timeout), timeout outcome,
+output-file hash and artifact binding. It returns failure
 for nonzero/timeout/missing executable or a source change during the command.
 Only actual command execution can create a check/proof receipt. Ordinary check
 failures remain in history; the latest outcome for a requirement wins.
