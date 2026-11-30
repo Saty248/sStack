@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKPOINT = ROOT / "skills/deliver-v2/scripts/checkpoint.py"
@@ -149,6 +150,69 @@ class DeliverV2Tests(unittest.TestCase):
         self.assertTrue(self.cp("gate")["passed"])
         result = self.cp("run", "--key", "check:verify", "--", sys.executable, "-c", "raise SystemExit(1)", ok=False)
         self.cp("gate", ok=False)
+
+    def test_direct_maven_uses_scheduler_and_preserves_arguments(self):
+        self.start()
+        bindir = self.root / 'bin'
+        bindir.mkdir()
+        scheduler = bindir / 'maven-schedule'
+        scheduler.write_text("#!/usr/bin/python3\nimport json, os, pathlib, sys, time\n"
+                             "pathlib.Path(os.environ['V2_TRACE']).write_text(json.dumps(sys.argv[1:]))\n"
+                             "print('waiting for memory')\n"
+                             "time.sleep(float(os.environ.get('V2_DELAY', '0')))\n"
+                             "sys.exit(int(os.environ.get('V2_EXIT', '0')))\n")
+        scheduler.chmod(0o755)
+        trace = self.root / 'trace.json'
+        env = {'PATH': str(bindir) + ':/usr/bin:/bin', 'V2_TRACE': str(trace)}
+        with patch.dict(os.environ, env):
+            result = self.cp('run', '--key', 'check:verify', '--', './mvnw', 'clean', 'verify', '-B')
+            self.assertEqual(json.loads(trace.read_text()), ['run', '--', './mvnw', 'clean', 'verify', '-B'])
+            receipt = result['receipts'][-1]
+            self.assertTrue(receipt['passed'])
+            self.assertEqual(receipt['argv'][:3], ['maven-schedule', 'run', '--'])
+            self.assertIn('waiting for memory', Path(receipt['artifact']).read_text())
+            os.environ['V2_EXIT'] = '3'
+            result = self.cp('run', '--key', 'check:verify', '--', 'mvn', 'test', ok=False)
+            self.assertEqual(result['receipts'][-1]['exit_code'], 3)
+            self.assertEqual(json.loads(trace.read_text()), ['run', '--', 'mvn', 'test'])
+            os.environ['V2_EXIT'] = '0'
+            os.environ['V2_DELAY'] = '2'
+            result = self.cp('run', '--key', 'check:verify', '--timeout', '1', '--', 'mvn', 'test', ok=False)
+            self.assertTrue(result['receipts'][-1]['timed_out'])
+            self.assertEqual(result['receipts'][-1]['exit_code'], 124)
+
+    def test_timeout_policy_includes_wrapped_scheduler(self):
+        spec = importlib.util.spec_from_file_location('checkpoint_v2_test', CHECKPOINT)
+        checkpoint = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(checkpoint)
+        command, scheduled = checkpoint.scheduled_command(['./wrapper', '--', 'maven-schedule', 'run', '--', './mvnw', 'verify'])
+        self.assertEqual(command[0], './wrapper')
+        self.assertTrue(scheduled)
+        self.assertIsNone(checkpoint.command_timeout(scheduled, None))
+        self.assertEqual(checkpoint.command_timeout(scheduled, 120), 120)
+        self.assertEqual(checkpoint.command_timeout(False, None), 600)
+
+    def test_missing_scheduler_fails_without_running_maven(self):
+        self.start()
+        bindir = self.root / 'bin'
+        bindir.mkdir()
+        marker = self.root / 'maven-ran'
+        maven = bindir / 'mvn'
+        maven.write_text('#!/bin/sh\ntouch "' + str(marker) + '"\n')
+        maven.chmod(0o755)
+        with patch.dict(os.environ, {'PATH': str(bindir) + ':/usr/bin:/bin'}):
+            result = self.cp('run', '--key', 'check:verify', '--', 'mvn', 'verify', ok=False)
+        self.assertEqual(result['receipts'][-1]['exit_code'], 127)
+        self.assertFalse(marker.exists())
+
+    def test_absolute_maven_is_rejected(self):
+        self.start()
+        result = subprocess.run([sys.executable, str(CHECKPOINT), '--project', str(self.project),
+                                 '--task', 'count-fix', '--state-root', str(self.root / 'state'),
+                                 'run', '--key', 'check:verify', '--', '/usr/bin/mvn', 'verify'],
+                                text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('host scheduler', result.stderr)
 
     def test_artifact_tampering_and_command_mutation_invalidate_receipts(self):
         self.start()
