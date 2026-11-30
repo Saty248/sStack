@@ -1,0 +1,12 @@
+interface:
+  display_name: "Sentry"
+  short_description: "Inspect SkyTrade issues with the Sentry MCP server"
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "sentry"
+      description: "Sentry MCP scoped to skytrade-hq"
+      transport: "streamable_http"
+      url: "https://mcp.sentry.dev/mcp/skytrade-hq"
+policy:
+  allow_implicit_invocation: false

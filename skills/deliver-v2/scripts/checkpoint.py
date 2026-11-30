@@ -1,0 +1,558 @@
+#!/usr/bin/env python3
+"""Record DeliverV2 model choices, content-bound evidence and task outcomes.
+
+Approval and external observations are operator attestations. Commands are run
+by this helper; reviewer execution and policy classification remain host duties.
+"""
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+import uuid
+
+COMMON = Path(__file__).resolve().parents[2] / "deliver/scripts/checkpoint.py"
+spec = importlib.util.spec_from_file_location("deliver_common", COMMON)
+common = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(common)
+
+ROLES = {"investigator", "implementer", "verifier", "adversarial", "security"}
+PANELS = {"arena_candidates", "arena_judge", "interrogate"}
+REPORT_ROLE = {"complexity": "adversarial", "adversarial": "adversarial",
+               "security": "security", "interrogate": "interrogate"}
+REPORT_SECTIONS = {"review packet", "fresh-context review", "security review",
+                   "complexity and technical debt", "verification results", "lessons"}
+TERMINAL = {"local-complete", "merged", "closed"}
+EFFORTS = {"low", "medium", "high", "xhigh"}
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def packed(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
+def sha(value):
+    return hashlib.sha256(value).hexdigest()
+
+
+def read_json(path):
+    return json.loads(Path(path).read_text())
+
+
+def plan_scope(path):
+    return scope_text(Path(path).read_text())
+
+
+def scope_text(text):
+    """Ignore execution-only sections and checkbox progress, not scope changes."""
+    lines, excluded, fence = [], False, None
+    for line in text.splitlines():
+        marker = re.match(r"^\s*(`{3,}|~{3,})", line)
+        if marker:
+            char = marker[1][0]
+            if fence is None:
+                fence = (char, len(marker[1]))
+            elif char == fence[0] and len(marker[1]) >= fence[1]:
+                fence = None
+        heading = re.match(r"^##\s+(.+?)\s*#*\s*$", line) if fence is None else None
+        if heading:
+            excluded = heading[1].strip().casefold() in REPORT_SECTIONS
+        if not excluded:
+            lines.append(re.sub(r"^(\s*[-*+]\s+)\[[xX]\]", r"\1[ ]", line).rstrip())
+    value = "\n".join(lines).strip().encode()
+    if not value:
+        raise ValueError("The executable plan scope must be nonempty")
+    return value
+
+
+def git_bytes(project, *args):
+    return subprocess.run(["git", "-C", str(project), *args], check=True,
+                          capture_output=True).stdout
+
+
+def file_value(project, name):
+    path = project / os.fsdecode(name)
+    if not path.parent.resolve().is_relative_to(project):
+        raise ValueError("A task file traverses a symlink outside the checkout")
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return None
+    if stat.S_ISLNK(mode):
+        return "120000", os.fsencode(os.readlink(path))
+    if stat.S_ISREG(mode):
+        return ("100755" if mode & stat.S_IXUSR else "100644"), path.read_bytes()
+    raise ValueError("Unsupported task artifact (including submodules): " + os.fsdecode(name))
+
+
+def fingerprint(project, state):
+    base = common.git(project, "rev-parse", state["base_ref"] + "^{commit}")
+    index = {}
+    for entry in git_bytes(project, "ls-files", "--stage", "-z").split(b"\0"):
+        if not entry:
+            continue
+        meta, name = entry.split(b"\t", 1)
+        mode, blob, stage = meta.split()
+        if stage != b"0":
+            raise ValueError("Resolve index conflicts before recording evidence")
+        index[name] = (mode.decode(), blob.decode())
+    names = set(git_bytes(project, "ls-files", "--cached", "--others",
+                          "--exclude-standard", "-z").split(b"\0")) - {b""}
+    staged = set(git_bytes(project, "diff", "--cached", "--name-only", "-z").split(b"\0")) - {b""}
+    result = hashlib.sha256()
+    count = 0
+    plan = Path(state["plan"])
+    for name in sorted(names | staged):
+        value = file_value(project, name)
+        if name in index and index[name][0] == "160000":
+            raise ValueError("Use a separate checkpoint for submodule changes")
+        if value is not None:
+            mode, data = value
+            if project / os.fsdecode(name) == plan:
+                data = plan_scope(plan)
+                value = mode, data
+            result.update(packed([os.fsdecode(name), mode, sha(data)]))
+            count += 1
+        # A partially staged version is a distinct artifact. Ordinary staging
+        # and committing identical reviewed bytes do not invalidate evidence.
+        if name in staged:
+            staged_value = None
+            if name in index:
+                mode, blob = index[name]
+                data = git_bytes(project, "cat-file", "blob", blob)
+                if project / os.fsdecode(name) == plan:
+                    data = scope_text(data.decode())
+                staged_value = (mode, data)
+            if staged_value != value:
+                result.update(packed([os.fsdecode(name), "index",
+                                      None if staged_value is None else
+                                      [staged_value[0], sha(staged_value[1])]]))
+    return {"base_sha": base, "content_sha256": result.hexdigest(), "files": count}
+
+
+def identity(project, state):
+    value = fingerprint(project, state)
+    value.update(plan_scope_sha256=sha(plan_scope(state["plan"])),
+                 revision=state["revision"], epoch=state["epoch"],
+                 models_sha256=sha(packed(state.get("models", {}).get("selection"))))
+    return sha(packed(value))
+
+
+def validate_models(catalog, selection):
+    if not isinstance(catalog, dict) or not isinstance(selection, dict):
+        raise ValueError("Catalog and selection must be JSON objects")
+    if (not isinstance(catalog.get("models"), list) or
+            type(catalog.get("max_parallel")) is not int or catalog["max_parallel"] < 1 or
+            not isinstance(catalog.get("parent_provider"), str) or not catalog["parent_provider"].strip() or
+            not isinstance(selection.get("roles"), dict)):
+        raise ValueError("Catalog needs models/capacity/parent provider; selection needs a role map")
+    available = {}
+    for model in catalog["models"]:
+        if not isinstance(model, dict) or not isinstance(model.get("efforts"), list):
+            raise ValueError("Each observed model needs provider, model and supported efforts")
+        available[(model["provider"], model["model"])] = set(model["efforts"])
+    maximum = selection["max_parallel"]
+    if type(maximum) is not int or not 1 <= maximum <= catalog["max_parallel"]:
+        raise ValueError("max_parallel exceeds observed host capacity or is invalid")
+    if selection["budget"] not in {"small", "medium", "large"}:
+        raise ValueError("Choose a small, medium or large reasoning budget")
+    roles = selection["roles"]
+    if not ROLES <= roles.keys() or roles.keys() - (ROLES | PANELS):
+        raise ValueError("Select every required role; unknown roles are not accepted")
+    for role, choices in roles.items():
+        if not isinstance(choices, list) or (role in ROLES and len(choices) != 1):
+            raise ValueError("Each ordinary role needs exactly one model")
+        if role == "arena_candidates" and choices and len(choices) < 2:
+            raise ValueError("Arena needs at least two candidates")
+        if role == "arena_judge" and len(choices) > 1:
+            raise ValueError("Select one available Arena cross-judge")
+        for choice in choices:
+            pair = choice["provider"], choice["model"]
+            effort = choice["effort"]
+            if pair not in available or effort not in available[pair] or effort not in EFFORTS:
+                raise ValueError("Unavailable model/effort for role " + role)
+            if role == "arena_judge" and choice["provider"] == catalog["parent_provider"]:
+                raise ValueError("Arena cross-judge must use another provider")
+    if bool(roles.get("arena_candidates")) != bool(roles.get("arena_judge")):
+        raise ValueError("Configure Arena candidates and cross-judge together")
+
+
+def require_models(state):
+    if not state.get("models_confirmed"):
+        raise ValueError("Ask the user for models and record confirmation before agent work")
+
+
+def require_approval(state):
+    require_models(state)
+    if not state.get("approval"):
+        raise ValueError("Actual user approval of this scope is required")
+    if sha(plan_scope(state["plan"])) != state["scope_sha256"]:
+        raise ValueError("Plan scope changed; record an amendment or obtain approval")
+    if state["phase"] == "blocked":
+        raise ValueError("Resume the blocked task before proceeding")
+
+
+def required_keys(state):
+    keys = {"check:" + value for value in state["checks"]}
+    keys |= {"proof:" + value for value in state["proofs"]}
+    if state["tier"] != "S0":
+        keys |= {"review:adversarial", "review:complexity"}
+    if state["tier"] in {"S2", "S3"}:
+        keys.add("review:security")
+    if state["endpoint"] == "pr":
+        keys.add("impact:e2e")
+    return keys
+
+
+def artifact_ok(receipt):
+    try:
+        return sha(Path(receipt["artifact"]).read_bytes()) == receipt["artifact_sha256"]
+    except OSError:
+        return False
+
+
+def gate(project, state):
+    require_approval(state)
+    binding = identity(project, state)
+    latest = {}
+    for receipt in state["receipts"]:
+        if receipt["binding"] == binding:
+            latest[receipt["key"]] = receipt
+    failures = []
+    for key in sorted(required_keys(state)):
+        receipt = latest.get(key)
+        if not receipt:
+            failures.append(key + ": missing or stale")
+        elif not receipt["passed"] or not artifact_ok(receipt):
+            failures.append(key + ": failed or artifact changed")
+    for finding in state["findings"].values():
+        if finding["severity"] == "blocking" and finding["status"] == "open":
+            failures.append("open finding: " + finding["id"])
+    adversarial, complexity = latest.get("review:adversarial"), latest.get("review:complexity")
+    security = latest.get("review:security")
+    if adversarial and complexity and adversarial["run_id"] != complexity["run_id"]:
+        failures.append("Complexity report must come from the current adversarial run")
+    if adversarial and security and adversarial["run_id"] == security["run_id"]:
+        failures.append("Security requires a separate fresh run")
+    return {"passed": not failures, "binding": binding, "failures": failures}
+
+
+def receipt(state, directory, key, binding, artifact, passed, **extra):
+    path = directory / ("receipt-" + uuid.uuid4().hex + ".txt")
+    common.atomic_write(path, artifact)
+    item = {"key": key, "binding": binding, "passed": passed, "at": now(),
+            "artifact": str(path), "artifact_sha256": sha(path.read_bytes()), **extra}
+    state["receipts"].append(item)
+    return item
+
+
+def observation(path, state):
+    value = read_json(path)
+    if value["url"] != state["pr"]:
+        raise ValueError("Observed PR does not match the tracked task")
+    stamp = datetime.fromisoformat(value["observed_at"].replace("Z", "+00:00"))
+    age = (datetime.now(timezone.utc) - stamp).total_seconds()
+    if not -60 <= age <= 300:
+        raise ValueError("Read fresh PR state: observation is older than five minutes or in the future")
+    common.nonblank(value["source_ref"])
+    if not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", value["head"]):
+        raise ValueError("Observation needs a full PR head SHA")
+    return value
+
+
+def operate(args, project, directory):
+    path = directory / "checkpoint.json"
+    if args.command == "init":
+        if path.exists():
+            raise ValueError("Task exists; inspect status and resume it")
+        plan = args.plan.expanduser().resolve()
+        if plan.is_relative_to(directory):
+            raise ValueError("Keep the plan separate from generated checkpoint state")
+        state = {"version": 2, "project": str(project), "task": args.task,
+                 "plan": str(plan), "thread_ref": args.thread_ref,
+                 "base_ref": args.base, "endpoint": args.endpoint, "tier": args.tier,
+                 "policy_ref": args.policy_ref, "checks": args.check or ["verify"],
+                 "proofs": args.proof or ["behavior"], "revision": 1, "epoch": 1,
+                 "phase": "awaiting-models", "models_confirmed": False,
+                 "approval": None, "models": {}, "receipts": [], "runs": {},
+                 "findings": {}, "history": [], "pr": None}
+        state["scope_sha256"] = sha(plan_scope(plan))
+        fingerprint(project, state)
+    else:
+        state = read_json(path)
+        if state["version"] != 2 or state["project"] != str(project) or state["task"] != args.task:
+            raise ValueError("Checkpoint identity/version mismatch")
+    if args.command == "status":
+        result = dict(state)
+        try:
+            result["current_binding"] = identity(project, state)
+            result["scope_matches"] = sha(plan_scope(state["plan"])) == state["scope_sha256"]
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            result["current_binding"], result["scope_matches"] = None, False
+        return result
+    if state["phase"] in TERMINAL:
+        raise ValueError("Task is complete; start a new task for additional work")
+    if args.command == "models":
+        catalog, selection = read_json(args.catalog), read_json(args.selection)
+        validate_models(catalog, selection)
+        state["models"] = {"selection": selection, "catalog_sha256": sha(packed(catalog)),
+                           "user_ref": args.user_ref, "confirmed_at": now()}
+        state["models_confirmed"] = True
+        if state["phase"] == "awaiting-models":
+            state["phase"] = "implementing" if state["approval"] else "awaiting-approval"
+    elif args.command == "agent-ready":
+        require_models(state)
+        if args.role not in {"investigator", "arena_candidates", "arena_judge"}:
+            require_approval(state)
+        choices = state["models"]["selection"]["roles"].get(args.role, [])
+        if not any(v["provider"] == args.provider and v["model"] == args.model for v in choices):
+            raise ValueError("Agent model is outside the confirmed role selection")
+        if state["phase"] == "blocked":
+            raise ValueError("Resume the blocked task before starting agents")
+    elif args.command == "approve":
+        require_models(state)
+        state["scope_sha256"] = sha(plan_scope(state["plan"]))
+        state["approval"] = {"user_ref": args.user_ref, "at": now(),
+                             "scope_sha256": state["scope_sha256"]}
+        common.atomic_write(directory / ("approved-plan-" + str(state["revision"]) + ".md"),
+                            Path(state["plan"]).read_text())
+        state["phase"] = "implementing"
+    elif args.command == "amend":
+        if args.within_scope and not state["approval"]:
+            raise ValueError("A scoped amendment requires prior user approval")
+        state["scope_sha256"] = sha(plan_scope(state["plan"]))
+        state["revision"] += 1
+        state["epoch"] += 1
+        if not args.within_scope:
+            state["approval"] = None
+        state["phase"] = "implementing" if state["approval"] else "awaiting-approval"
+    elif args.command == "requirements":
+        require_approval(state)
+        update = dict(tier=args.tier, checks=args.check or ["verify"],
+                      proofs=args.proof or ["behavior"])
+        if any(state[key] != value for key, value in update.items()):
+            state["epoch"] += 1
+        state.update(**update, policy_ref=args.policy_ref)
+    elif args.command == "run":
+        require_approval(state)
+        if args.key not in required_keys(state) or not args.key.startswith(("check:", "proof:")):
+            raise ValueError("Run only a declared check: or proof: requirement")
+        command = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
+        if not command:
+            raise ValueError("Supply the actual command after --")
+        binding = identity(project, state)
+        log = directory / ("command-" + uuid.uuid4().hex + ".log")
+        fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        timed_out = False
+        with os.fdopen(fd, "w") as stream:
+            try:
+                result = subprocess.run(command, cwd=project, stdin=subprocess.DEVNULL,
+                                        stdout=stream, stderr=subprocess.STDOUT, timeout=args.timeout)
+                code = result.returncode
+            except subprocess.TimeoutExpired:
+                code, timed_out = 124, True
+            except OSError:
+                code = 127
+        unchanged = binding == identity(project, state)
+        state["receipts"].append({"key": args.key, "binding": binding, "passed": code == 0 and unchanged,
+                                  "exit_code": code, "timed_out": timed_out,
+                                  "content_unchanged": unchanged, "argv": command, "at": now(),
+                                  "artifact": str(log), "artifact_sha256": sha(log.read_bytes())})
+        state["phase"] = "validating"
+    elif args.command == "review-start":
+        require_approval(state)
+        choices = state["models"]["selection"]["roles"].get(args.role, [])
+        if not any(v["provider"] == args.provider and v["model"] == args.model for v in choices):
+            raise ValueError("Review model is outside the confirmed role selection")
+        if args.run_id in state["runs"]:
+            raise ValueError("Start each fresh review with a new host run ID")
+        state["runs"][args.run_id] = {"role": args.role, "provider": args.provider,
+                                      "model": args.model, "binding": identity(project, state), "at": now()}
+        state["phase"] = "reviewing"
+    elif args.command == "review":
+        require_approval(state)
+        run = state["runs"][args.run_id]
+        binding = identity(project, state)
+        if run["role"] != REPORT_ROLE[args.kind] or run["binding"] != binding:
+            raise ValueError("Review run has the wrong role or covered a stale artifact")
+        report = args.report.read_text()
+        if not report.strip():
+            raise ValueError("Reviewer report must be nonempty")
+        receipt(state, directory, "review:" + args.kind, binding, report, args.verdict == "pass",
+                run_id=args.run_id, provider=run["provider"], model=run["model"], source_ref=args.source_ref)
+    elif args.command == "impact":
+        require_approval(state)
+        text = args.report.read_text()
+        if not text.strip():
+            raise ValueError("E2E impact report must be nonempty")
+        receipt(state, directory, "impact:e2e", identity(project, state), text, True,
+                source_ref=args.source_ref)
+    elif args.command == "finding":
+        require_approval(state)
+        if args.id in state["findings"]:
+            raise ValueError("Finding ID exists; preserve its history and use a new ID for recurrence")
+        state["findings"][args.id] = {"id": args.id, "severity": args.severity, "status": "open",
+                                       "summary": args.summary, "source_ref": args.source_ref, "at": now()}
+        state["epoch"] += 1
+        state["phase"] = "implementing"
+    elif args.command == "resolve":
+        require_approval(state)
+        finding = state["findings"][args.id]
+        if args.disposition == "accepted" and not args.authority_ref:
+            raise ValueError("Risk acceptance requires the policy-authorized decision reference")
+        finding.update(status=args.disposition, evidence_ref=args.evidence_ref,
+                       authority_ref=args.authority_ref, resolved_at=now())
+        state["epoch"] += 1
+    elif args.command in {"gate", "local-complete", "track-pr", "ready"}:
+        result = gate(project, state)
+        if args.command == "gate":
+            return result
+        if not result["passed"]:
+            raise ValueError("Evidence gate failed: " + "; ".join(result["failures"]))
+        if args.command == "local-complete":
+            if state["endpoint"] != "local":
+                raise ValueError("This task requested PR delivery")
+            state["phase"] = "local-complete"
+        elif args.command == "track-pr":
+            if state["endpoint"] != "pr":
+                raise ValueError("Local-only task cannot publish or track a PR")
+            if not re.fullmatch(r"https://[^/\s\\]+/[^/\s\\]+/[^/\s\\]+/pull/[1-9][0-9]*", args.url):
+                raise ValueError("Use a full HTTPS PR URL")
+            if state["pr"] and state["pr"] != args.url:
+                raise ValueError("Task already tracks a different PR")
+            state["pr"], state["phase"] = args.url, "watching"
+        else:
+            remote = observation(args.observation, state)
+            if remote["state"] != "OPEN" or remote["head"] != common.git(project, "rev-parse", "HEAD"):
+                raise ValueError("Ready requires the current open PR head in the checkout")
+            if remote["base"] != fingerprint(project, state)["base_sha"]:
+                raise ValueError("Refresh the observed PR base and revalidate evidence")
+            if common.git(project, "status", "--porcelain"):
+                raise ValueError("PR readiness requires a clean checkout")
+            checks = remote["required_checks"]
+            if (remote["mergeable"] is not True or remote["reviews_satisfied"] is not True or
+                    remote["unresolved_threads"] != 0 or not checks or
+                    any(c["status"] != "completed" or c["conclusion"] != "success" for c in checks)):
+                raise ValueError("PR has missing/failing/pending checks, reviews, threads or mergeability")
+            state["remote"] = remote
+            state["phase"] = "ready"
+    elif args.command == "complete":
+        remote = observation(args.observation, state)
+        if remote["state"] not in {"MERGED", "CLOSED"}:
+            raise ValueError("Only an observed merge or closure completes PR maintenance")
+        state["phase"] = remote["state"].lower()
+        state["remote"] = remote
+    elif args.command == "block":
+        state["phase"], state["models_confirmed"] = "blocked", False
+    elif args.command == "resume":
+        state["phase"], state["models_confirmed"] = "awaiting-models", False
+    state["history"].append({"at": now(), "action": args.command, "phase": state["phase"],
+                              "reference": getattr(args, "user_ref", None) or
+                              getattr(args, "reason", None) or getattr(args, "source_ref", None)})
+    common.atomic_write(path, json.dumps(state, indent=2) + "\n")
+    return state
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", type=Path, default=Path.cwd())
+    parser.add_argument("--task", required=True)
+    parser.add_argument("--state-root", type=Path,
+                        default=Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))) /
+                        "agent-workflows-v2")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("path")
+    init = commands.add_parser("init")
+    init.add_argument("--plan", type=Path, required=True)
+    init.add_argument("--base", required=True)
+    init.add_argument("--thread-ref", type=common.nonblank, required=True)
+    init.add_argument("--endpoint", choices=["local", "pr"], default="local")
+    requirements = commands.add_parser("requirements")
+    for target in (init, requirements):
+        target.add_argument("--tier", choices=["S0", "S1", "S2", "S3"], required=True)
+        target.add_argument("--policy-ref", type=common.nonblank, required=True)
+        target.add_argument("--check", action="append", type=common.nonblank)
+        target.add_argument("--proof", action="append", type=common.nonblank)
+    models = commands.add_parser("models")
+    models.add_argument("--catalog", type=Path, required=True)
+    models.add_argument("--selection", type=Path, required=True)
+    for target in (models, commands.add_parser("approve")):
+        target.add_argument("--user-ref", type=common.nonblank, required=True)
+    amend = commands.add_parser("amend")
+    amend.add_argument("--within-scope", action="store_true")
+    amend.add_argument("--reason", type=common.nonblank, required=True)
+    run = commands.add_parser("run")
+    run.add_argument("--key", required=True)
+    run.add_argument("--timeout", type=int, default=600)
+    run.add_argument("argv", nargs=argparse.REMAINDER)
+    start = commands.add_parser("review-start")
+    start.add_argument("--role", choices=["adversarial", "security", "interrogate"], required=True)
+    start.add_argument("--provider", required=True)
+    start.add_argument("--model", required=True)
+    for target in (start, commands.add_parser("review")):
+        target.add_argument("--run-id", type=common.nonblank, required=True)
+    review = commands.choices["review"]
+    review.add_argument("--kind", choices=sorted(REPORT_ROLE), required=True)
+    review.add_argument("--report", type=Path, required=True)
+    review.add_argument("--verdict", choices=["pass", "blocking"], required=True)
+    review.add_argument("--source-ref", type=common.nonblank, required=True)
+    eligible = commands.add_parser("agent-ready")
+    eligible.add_argument("--role", choices=sorted(ROLES | PANELS), required=True)
+    eligible.add_argument("--provider", required=True)
+    eligible.add_argument("--model", required=True)
+    impact = commands.add_parser("impact")
+    impact.add_argument("--report", type=Path, required=True)
+    impact.add_argument("--source-ref", type=common.nonblank, required=True)
+    finding = commands.add_parser("finding")
+    finding.add_argument("--id", type=common.nonblank, required=True)
+    finding.add_argument("--severity", choices=["blocking", "advisory"], required=True)
+    finding.add_argument("--summary", type=common.nonblank, required=True)
+    finding.add_argument("--source-ref", type=common.nonblank, required=True)
+    resolve = commands.add_parser("resolve")
+    resolve.add_argument("--id", required=True)
+    resolve.add_argument("--disposition", choices=["fixed", "mitigated", "accepted", "not-reproduced"], required=True)
+    resolve.add_argument("--evidence-ref", type=common.nonblank, required=True)
+    resolve.add_argument("--authority-ref", type=common.nonblank)
+    for name in ("status", "gate", "local-complete", "resume"):
+        commands.add_parser(name)
+    track = commands.add_parser("track-pr")
+    track.add_argument("--url", required=True)
+    for name in ("ready", "complete"):
+        commands.add_parser(name).add_argument("--observation", type=Path, required=True)
+    commands.add_parser("block").add_argument("--reason", type=common.nonblank, required=True)
+    args = parser.parse_args()
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.task) or len(args.task) > 64:
+        parser.error("Task must be a lowercase slug of at most 64 characters")
+    if args.command == "run" and not 1 <= args.timeout <= 3600:
+        parser.error("Command timeout must be between 1 and 3600 seconds")
+    try:
+        project = Path(common.git(args.project.resolve(), "rev-parse", "--show-toplevel")).resolve()
+        directory = args.state_root.expanduser().resolve() / sha(str(project).encode())[:16] / args.task
+        if directory.is_relative_to(project):
+            raise ValueError("Checkpoint state and command logs must stay outside the checkout")
+        if args.command == "path":
+            print(directory)
+            return
+        with common.locked(directory):
+            result = operate(args, project, directory)
+        print(json.dumps(result, indent=2))
+        if args.command == "gate" and not result["passed"]:
+            return 1
+        if args.command == "run" and not result["receipts"][-1]["passed"]:
+            return 1
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
+        parser.exit(1, str(exc) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

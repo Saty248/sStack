@@ -4,6 +4,10 @@ Read actual skill files before applying them. Resolve project skills first for
 project-specific procedures, and personal skills for the general stages below.
 Do not run every installed skill or repeat equivalent checks.
 
+For Columbus use the [project profile](columbus.md). For subagent coordination
+use bundled [pstack](pstack.md); its leaf skills own fan-out, candidate selection,
+and aggregation. They do not own the project lifecycle or mandatory review policy.
+
 ## Main stages
 
 - Context: project workflow; ponytail and codeguard when supplied by the project.

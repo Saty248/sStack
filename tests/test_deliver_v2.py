@@ -1,0 +1,342 @@
+"""Black-box workflow tests in isolated Git projects; review IDs are fixtures."""
+from datetime import datetime, timedelta, timezone
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+CHECKPOINT = ROOT / "skills/deliver-v2/scripts/checkpoint.py"
+ROUTER = ROOT / "skills/deliver-v2/scripts/route.py"
+
+
+class DeliverV2Tests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="v2 test's spaces ")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.project = self.root / "project"
+        self.project.mkdir()
+        self.git("init", "-q")
+        self.git("config", "user.email", "test@example.invalid")
+        self.git("config", "user.name", "V2 Tests")
+        self.source = self.project / "app.py"
+        self.source.write_text("count = 1\n")
+        self.plan = self.project / "plan.md"
+        self.plan.write_text("# Plan\n\n## Context\nFix count.\n\n## Steps\n- [ ] Fix app.py\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: fixture")
+        self.base = self.git("rev-parse", "HEAD")
+        self.catalog = self.root / "catalog.json"
+        self.catalog.write_text(json.dumps({"models": [
+            {"provider": "fixture", "model": "fixture-main", "efforts": ["high"]},
+            {"provider": "other", "model": "fixture-judge", "efforts": ["high"]}],
+            "max_parallel": 3, "parent_provider": "fixture"}))
+        self.selection = self.root / "selection.json"
+        self.choices = {"budget": "medium", "max_parallel": 2, "roles": {
+            name: [{"provider": "fixture", "model": "fixture-main", "effort": "high"}]
+            for name in ("investigator", "implementer", "verifier", "adversarial", "security")}}
+        self.selection.write_text(json.dumps(self.choices))
+        self.report = self.root / "review.txt"
+        self.report.write_text("Reviewer: fixture / fresh-test / fixture-main\nVerdict: pass\n")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.project), *args], check=True,
+                              text=True, capture_output=True).stdout.strip()
+
+    def cp(self, *args, ok=True):
+        result = subprocess.run([sys.executable, str(CHECKPOINT), "--project", str(self.project),
+                                 "--task", "count-fix", "--state-root", str(self.root / "state"), *args],
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode == 0, ok, result.stderr + result.stdout)
+        if result.stdout and args[0] != "path":
+            return json.loads(result.stdout)
+        return result
+
+    def init(self, tier="S0", endpoint="local"):
+        return self.cp("init", "--plan", str(self.plan), "--base", self.base,
+                       "--tier", tier, "--policy-ref", "fixture-classification", "--thread-ref", "fixture-thread",
+                       "--endpoint", endpoint)
+
+    def models(self, ok=True):
+        return self.cp("models", "--catalog", str(self.catalog), "--selection", str(self.selection),
+                       "--user-ref", "fixture-user-model-choice", ok=ok)
+
+    def start(self, tier="S0", endpoint="local"):
+        self.init(tier, endpoint)
+        self.models()
+        self.cp("approve", "--user-ref", "fixture-user-plan-approval")
+
+    def checks(self):
+        for key in ("check:verify", "proof:behavior"):
+            self.cp("run", "--key", key, "--", sys.executable, "-c",
+                    "from pathlib import Path; assert 'count' in Path('app.py').read_text()")
+
+    def begin_review(self, run="fresh-1", role="adversarial", ok=True):
+        return self.cp("review-start", "--role", role, "--run-id", run,
+                       "--provider", "fixture", "--model", "fixture-main", ok=ok)
+
+    def review(self, kind, run="fresh-1", verdict="pass", ok=True):
+        return self.cp("review", "--kind", kind, "--run-id", run, "--report", str(self.report),
+                       "--verdict", verdict, "--source-ref", "fixture-host-" + run, ok=ok)
+
+    def reviews(self, suffix="1", security=False):
+        run = "fresh-adversarial-" + suffix
+        self.begin_review(run)
+        self.review("adversarial", run)
+        self.review("complexity", run)
+        if security:
+            run = "fresh-security-" + suffix
+            self.begin_review(run, "security")
+            self.review("security", run)
+
+    def impact(self):
+        self.cp("impact", "--report", str(self.report), "--source-ref", "fixture-impact-tool-result")
+
+    def observation(self, **changes):
+        value = {"url": "https://github.com/example/fixture/pull/7", "head": self.git("rev-parse", "HEAD"),
+                 "base": self.base, "state": "OPEN", "mergeable": True, "reviews_satisfied": True,
+                 "unresolved_threads": 0, "required_checks": [
+                     {"name": "fixture-ci", "status": "completed", "conclusion": "success"}],
+                 "observed_at": datetime.now(timezone.utc).isoformat(), "source_ref": "fixture-github-read"}
+        value.update(changes)
+        path = self.root / "observation.json"
+        path.write_text(json.dumps(value))
+        return str(path)
+
+    def test_models_gate_precedes_workers_and_implementation(self):
+        self.init()
+        self.cp("agent-ready", "--role", "investigator", "--provider", "fixture", "--model", "fixture-main", ok=False)
+        self.cp("approve", "--user-ref", "plan-only", ok=False)
+        self.models()
+        self.cp("agent-ready", "--role", "investigator", "--provider", "fixture", "--model", "fixture-main")
+        self.cp("agent-ready", "--role", "implementer", "--provider", "fixture", "--model", "fixture-main", ok=False)
+        self.cp("approve", "--user-ref", "actual-approval-fixture")
+        self.cp("agent-ready", "--role", "implementer", "--provider", "fixture", "--model", "fixture-main")
+
+    def test_unavailable_models_effort_capacity_and_panel_are_rejected(self):
+        self.init()
+        for field, value in (("model", "unavailable"), ("effort", "ultra")):
+            saved = self.choices["roles"]["investigator"][0][field]
+            self.choices["roles"]["investigator"][0][field] = value
+            self.selection.write_text(json.dumps(self.choices))
+            self.models(ok=False)
+            self.choices["roles"]["investigator"][0][field] = saved
+        self.choices["max_parallel"] = 4
+        self.selection.write_text(json.dumps(self.choices))
+        self.models(ok=False)
+        self.choices["max_parallel"] = 2
+        self.choices["roles"]["arena_candidates"] = self.choices["roles"]["investigator"] * 2
+        self.choices["roles"]["arena_judge"] = self.choices["roles"]["investigator"]
+        self.selection.write_text(json.dumps(self.choices))
+        self.models(ok=False)
+        self.choices["roles"]["arena_judge"] = [{"provider": "other", "model": "fixture-judge", "effort": "high"}]
+        self.selection.write_text(json.dumps(self.choices))
+        self.models()
+
+    def test_a_gate_cannot_be_passed_by_skipping_or_failing_commands(self):
+        self.start()
+        result = self.cp("gate", ok=False)
+        self.assertIn("check:verify: missing or stale", result["failures"])
+        self.cp("local-complete", ok=False)
+        result = self.cp("run", "--key", "check:verify", "--", sys.executable, "-c", "raise SystemExit(9)", ok=False)
+        self.assertEqual(result["receipts"][-1]["exit_code"], 9)
+        self.checks()
+        self.assertTrue(self.cp("gate")["passed"])
+        result = self.cp("run", "--key", "check:verify", "--", sys.executable, "-c", "raise SystemExit(1)", ok=False)
+        self.cp("gate", ok=False)
+
+    def test_artifact_tampering_and_command_mutation_invalidate_receipts(self):
+        self.start()
+        self.checks()
+        state = self.cp("status")
+        Path(state["receipts"][-1]["artifact"]).write_text("edited output")
+        self.cp("gate", ok=False)
+        self.cp("run", "--key", "check:verify", "--", sys.executable, "-c",
+                "from pathlib import Path; Path('app.py').write_text('count = 9\\n')", ok=False)
+        self.assertFalse(self.cp("status")["receipts"][-1]["content_unchanged"])
+
+    def test_dirty_untracked_and_partially_staged_code_are_included(self):
+        self.start()
+        self.checks()
+        original = self.cp("gate")["binding"]
+        self.source.write_text("count = 2\n")
+        self.cp("gate", ok=False)
+        self.git("add", "app.py")
+        self.source.write_text("count = 3\n")
+        partial = self.cp("status")["current_binding"]
+        self.git("reset", "-q", "HEAD", "app.py")
+        self.assertNotEqual(partial, self.cp("status")["current_binding"])
+        self.source.write_text("count = 1\n")
+        self.assertEqual(original, self.cp("gate")["binding"])
+        (self.project / "new.py").write_text("count = 4\n")
+        self.cp("gate", ok=False)
+
+    def test_plan_evidence_and_checkbox_updates_do_not_invalidate_scope(self):
+        self.start()
+        self.checks()
+        before = self.cp("gate")["binding"]
+        self.plan.write_text(self.plan.read_text().replace("[ ]", "[x]") +
+                             "\n## Review packet\nActual report.\n\n## Verification Results\nPassed.\n")
+        self.assertEqual(before, self.cp("gate")["binding"])
+        self.plan.write_text(self.plan.read_text() + "\n## New scope\nChange the API.\n")
+        self.cp("gate", ok=False)
+        self.cp("amend", "--reason", "New scope requires approval")
+        self.cp("run", "--key", "check:verify", "--", sys.executable, "-c", "pass", ok=False)
+        self.cp("approve", "--user-ref", "new-scope-approved")
+        self.cp("gate", ok=False)
+
+    def test_staging_and_committing_the_same_reviewed_content_keeps_receipts(self):
+        self.start()
+        self.source.write_text("count = 2\n")
+        self.checks()
+        before = self.cp("gate")["binding"]
+        self.git("add", ".")
+        self.assertEqual(before, self.cp("gate")["binding"])
+        self.git("commit", "-qm", "fix: count")
+        self.assertEqual(before, self.cp("gate")["binding"])
+
+    def test_partially_staged_plan_scope_invalidates_evidence_but_reports_do_not(self):
+        self.start()
+        self.checks()
+        before = self.cp("gate")["binding"]
+        approved = self.plan.read_text()
+        self.plan.write_text(approved.replace("Fix count.", "Change an unrelated API."))
+        self.git("add", "plan.md")
+        self.plan.write_text(approved)
+        self.cp("gate", ok=False)
+        self.git("reset", "-q", "HEAD", "plan.md")
+        self.plan.write_text(approved + "\n## Review packet\nFirst report.\n")
+        self.git("add", "plan.md")
+        self.plan.write_text(approved + "\n## Review packet\nUpdated report.\n")
+        self.assertEqual(before, self.cp("gate")["binding"])
+
+    def test_review_requires_confirmed_model_new_context_and_current_content(self):
+        self.start("S1")
+        self.checks()
+        self.begin_review()
+        self.begin_review(ok=False)
+        self.source.write_text("count = 2\n")
+        self.review("adversarial", ok=False)
+        self.checks()
+        self.reviews()
+        self.assertTrue(self.cp("gate")["passed"])
+        self.cp("review-start", "--role", "security", "--run-id", "wrong-model",
+                "--provider", "fixture", "--model", "unavailable", ok=False)
+
+    def test_required_security_is_separate_and_complexity_uses_adversarial_run(self):
+        self.start("S2")
+        self.checks()
+        self.reviews()
+        self.cp("gate", ok=False)
+        self.begin_review("security-1", "security")
+        self.review("security", "security-1")
+        self.assertTrue(self.cp("gate")["passed"])
+        self.begin_review("other-adversarial")
+        self.review("complexity", "other-adversarial")
+        self.cp("gate", ok=False)
+
+    def test_blocking_findings_require_disposition_and_renewed_evidence(self):
+        self.start("S1")
+        self.checks()
+        self.reviews()
+        self.cp("finding", "--id", "retry-1", "--severity", "blocking", "--summary", "Missing retry guard",
+                "--source-ref", "fixture-review")
+        self.cp("gate", ok=False)
+        self.cp("resolve", "--id", "retry-1", "--disposition", "accepted", "--evidence-ref", "self-accept", ok=False)
+        self.plan.write_text(self.plan.read_text() + "\n## Amendments\nFix the reported retry guard.\n")
+        self.cp("amend", "--within-scope", "--reason", "Retry repair")
+        self.source.write_text("count = 2\n")
+        self.cp("resolve", "--id", "retry-1", "--disposition", "fixed", "--evidence-ref", "fixture-fix")
+        self.cp("gate", ok=False)
+        self.checks()
+        self.reviews("2")
+        self.assertTrue(self.cp("gate")["passed"])
+
+    def test_resume_reasks_models_and_private_state_is_outside_checkout(self):
+        self.start()
+        self.checks()
+        self.cp("block", "--reason", "Waiting for service")
+        self.cp("resume")
+        self.cp("gate", ok=False)
+        self.models()
+        self.assertTrue(self.cp("gate")["passed"])
+        path = Path(self.cp("path").stdout.strip())
+        self.assertEqual(path.stat().st_mode & 0o777, 0o700)
+        self.assertEqual((path / "checkpoint.json").stat().st_mode & 0o777, 0o600)
+
+    def test_local_endpoint_never_tracks_pr_and_terminal_task_rejects_edits(self):
+        self.start()
+        self.checks()
+        self.cp("track-pr", "--url", "https://github.com/example/fixture/pull/7", ok=False)
+        self.assertEqual(self.cp("local-complete")["phase"], "local-complete")
+        self.cp("resume", ok=False)
+        self.cp("approve", "--user-ref", "late", ok=False)
+
+    def test_pr_readiness_needs_impact_and_fresh_current_remote_evidence(self):
+        self.start(endpoint="pr")
+        self.checks()
+        self.cp("gate", ok=False)
+        self.impact()
+        self.cp("local-complete", ok=False)
+        self.cp("track-pr", "--url", "https://github.com/example/fixture/pull/7")
+        old = (datetime.now(timezone.utc) - timedelta(minutes=6)).isoformat()
+        for change in ({"observed_at": old}, {"head": "0" * 40}, {"required_checks": []},
+                       {"reviews_satisfied": False}, {"unresolved_threads": 1}, {"base": "0" * 40}):
+            self.cp("ready", "--observation", self.observation(**change), ok=False)
+        self.assertEqual(self.cp("ready", "--observation", self.observation())["phase"], "ready")
+        self.source.write_text("count = 2\n")
+        self.cp("gate", ok=False)
+
+    def test_closed_pr_can_complete_while_blocked_with_stale_local_code(self):
+        self.start(endpoint="pr")
+        self.checks()
+        self.impact()
+        self.cp("track-pr", "--url", "https://github.com/example/fixture/pull/7")
+        self.cp("block", "--reason", "Need decision")
+        self.source.write_text("count = 2\n")
+        result = self.cp("complete", "--observation", self.observation(state="CLOSED", head="a" * 40))
+        self.assertEqual(result["phase"], "closed")
+        self.cp("resume", ok=False)
+
+    def test_unchanged_policy_classification_does_not_revoke_valid_evidence(self):
+        self.start()
+        self.checks()
+        before = self.cp("gate")["binding"]
+        self.cp("requirements", "--tier", "S0", "--policy-ref", "fresh-classification")
+        self.assertEqual(before, self.cp("gate")["binding"])
+        self.cp("requirements", "--tier", "S1", "--policy-ref", "changed-classification")
+        self.cp("gate", ok=False)
+
+
+class RoutingTests(unittest.TestCase):
+    def test_both_incident_links_are_scoped_deduplicated_and_sanitized(self):
+        spec = importlib.util.spec_from_file_location("router", ROUTER)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        result = module.routes("Fix https://jam.dev/c/recording?token=hidden and "
+                               "https://skytrade-hq.sentry.io/issues/123/?eventId=abcdef&secret=hidden "
+                               "using Coolify logs and read-only DB. https://jam.dev/c/recording?x=1")
+        self.assertEqual(result["evidence_skills"], ["jam", "sentry", "coolify-logs", "digitalocean-db-readonly"])
+        self.assertEqual(len(result["targets"]), 2)
+        self.assertNotIn("hidden", json.dumps(result))
+        self.assertEqual(result["targets"][1]["identifiers"]["eventId"], "abcdef")
+
+    def test_docs_other_orgs_credentials_and_lookalike_hosts_do_not_activate(self):
+        spec = importlib.util.spec_from_file_location("router", ROUTER)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        result = module.routes("https://jam.dev/docs/jam-mcp https://jam.dev.attacker.invalid/c/id "
+                               "https://other.sentry.io/issues/1 https://secret@jam.dev/c/1 "
+                               "https://jam.dev:444/c/2 https://skytrade-hq.sentry.io/settings/mcp-cli/ "
+                               "https://sentry.io/organizations/skytrade-hq/settings/mcp-cli/ https://jam.dev/c/ "
+                               "https://jam.dev/c/../docs")
+        self.assertEqual(result["targets"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

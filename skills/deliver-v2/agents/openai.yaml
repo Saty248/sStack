@@ -1,0 +1,6 @@
+interface:
+  display_name: "DeliverV2"
+  short_description: "Columbus delivery with model choice and fresh evidence"
+  default_prompt: "Use $deliver-v2 to investigate, plan and deliver this Columbus task."
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,234 @@
+# V2 checkpoint reference
+
+Run `scripts/checkpoint.py --help` from the resolved V2 skill directory. It uses
+Python 3.10+, Git and the existing Deliver private-file utilities. The installer
+checks these sibling dependencies. It does not modify V1 checkpoint state.
+
+State is outside the project at
+`$XDG_STATE_HOME/agent-workflows-v2/<checkout-hash>/<task>/`, defaulting to
+`~/.local/state/agent-workflows-v2`. Directory permissions are 0700; state,
+approved-plan snapshots, command logs and report copies are 0600. Keep catalog,
+selection, observation and source report files in a private task-owned location
+outside the project as well. Never include credentials in commands or artifacts.
+
+In the examples, `CP` means the complete command prefix:
+
+```text
+python3 <resolved-v2-skill>/scripts/checkpoint.py --project <checkout> --task <lowercase-task-slug>
+```
+
+`CP` is explanatory notation, not a shell executable or an installed alias.
+
+## Initialize, confirm and approve
+
+Create/reuse the actual canonical Columbus plan. It can be a draft during
+investigation; approve only its completed scope. Set the base from the task's
+actual comparison base and the tier/checks from current repository policy.
+
+```text
+CP init --plan <plan-file> --base origin/dev --tier S1 \
+  --policy-ref <classification-evidence-reference> --thread-ref <current-thread-link> \
+  --endpoint local --check verify --proof behavior
+CP models --catalog <observed-catalog.json> --selection <confirmed-selection.json> \
+  --user-ref <actual-model-selection-message-reference>
+CP agent-ready --role investigator --provider <provider> --model <model>
+CP approve --user-ref <actual-plan-approval-message-reference>
+CP agent-ready --role implementer --provider <provider> --model <model>
+```
+
+`--endpoint pr` declares requested PR delivery. The default is local. The helper
+does not grant external permissions. Use the endpoint the user requested. For a
+later separate PR task, reuse the existing project plan and initialize a distinct
+PR checkpoint after authorization, then satisfy its current gates.
+
+The user selects model/effort; `models` validates availability against the
+observed catalog and capacity. `agent-ready` confirms eligibility without
+spawning anything. Investigator and Arena design roles can run before plan
+approval. All coding, verifier and review roles require approval.
+
+## Required evidence
+
+`--check` and `--proof` repeat. The defaults are `verify` and `behavior`. Choose
+keys that describe the actual selected commands. A proof command may run an
+existing UI/API/CLI scenario, a behavior test or a relevant documentation check.
+It is not automatically a browser E2E test. Avoid rerunning an identical expensive
+command merely to fill a second key; choose a distinct task-behavior proof.
+
+To refresh the project classification/check set:
+
+```text
+CP requirements --tier S2 --policy-ref <new-classification-reference> \
+  --check module-tests --check selected-project-checks --proof original-scenario
+```
+
+Changed requirements invalidate prior receipts. An unchanged set does not.
+Always pass the full set, not only newly added checks. The helper consumes the
+repository's classification; it does not independently calculate caller tiers
+or approve a downgrade. Preserve all repository-required checks.
+
+## Run commands and retain actual results
+
+```text
+CP run --key check:module-tests --timeout 1200 -- <actual-command> <arguments>
+CP run --key proof:original-scenario -- <actual-scenario-command> <arguments>
+```
+
+There is no shell interpolation. To use a project script, pass its executable
+and arguments. Timeout is 1–3600 seconds, default 600. The helper records argv,
+exit code, timeout, output-file hash and artifact binding. It returns failure
+for nonzero/timeout/missing executable or a source change during the command.
+Only actual command execution can create a check/proof receipt. Ordinary check
+failures remain in history; the latest outcome for a requirement wins.
+
+Command output stays private and can still contain sensitive runtime output.
+Inspect/redact only relevant excerpts before sharing. Do not put API tokens,
+passwords or credential-bearing URLs in argv. This helper is not a process sandbox.
+
+## Fresh review reports
+
+Choose a unique kickoff ID before launch, record it, then start a fresh host
+reviewer on that exact artifact. The ID labels the kickoff; record the actual
+host run/link on the resulting report receipt.
+
+```text
+CP review-start --role adversarial --run-id <unique-kickoff-id> \
+  --provider <confirmed-provider> --model <confirmed-model>
+CP review --kind adversarial --run-id <same-kickoff-id> --report <unchanged-report> \
+  --verdict pass --source-ref <actual-host-run-reference>
+CP review --kind complexity --run-id <same-kickoff-id> --report <unchanged-complexity-report> \
+  --verdict pass --source-ref <actual-host-run-reference>
+```
+
+At S2/S3, register a separate `security` kickoff and record `--kind security`.
+Complexity must come from the current adversarial run. A reused kickoff ID is
+rejected. A report for an artifact changed since kickoff is rejected. Optional
+Interrogate uses role/kind `interrogate` and its selected panel models.
+
+Copy the canonical reports unchanged into the Columbus packet. Use
+`--verdict blocking` for a blocking report. The helper records the coordinator's
+verdict; it does not parse every project report format or authenticate agent
+identity. The project packet validator and actual fresh launches remain required.
+
+## Findings, amendments and repairs
+
+```text
+CP finding --id retry-1 --severity blocking --summary <finding-summary> \
+  --source-ref <review-or-tool-reference>
+```
+
+Add the dated amendment to the canonical plan before changing code. Then:
+
+```text
+CP amend --within-scope --reason <in-scope-repair-reason>
+CP resolve --id retry-1 --disposition fixed --evidence-ref <fix-reference>
+```
+
+Amend without `--within-scope` for a material scope/design change. This revokes
+approval until the user approves the revised plan. Scope judgement remains the
+parent's responsibility. Exact-diff approval requirements are separate.
+
+Resolve after the correction, before the final checks/review round. Findings and
+dispositions increment the evidence round so old receipts cannot close a new
+finding. Allowed dispositions are `fixed`, `mitigated`, `accepted` and
+`not-reproduced`. Acceptance also needs `--authority-ref` for the policy-authorized
+decision. Missing reproduction alone does not justify dismissing a valid finding.
+
+Run the applicable checks/proofs again and start new required reviewers. The
+helper retains previous rounds. Use a new finding ID for a recurrence.
+
+## What changes invalidate evidence
+
+The binding includes:
+
+- Current comparison-base commit.
+- Tracked and nonignored untracked file bytes, paths, executable mode and symlinks.
+- A staged version that differs from the worktree and HEAD.
+- Approved plan scope, amendment revision, finding/requirement round and model map.
+
+Ordinary staging/committing identical reviewed content keeps the content binding.
+Remote PR readiness additionally binds to the current checked-out commit. A base
+move invalidates prior local evidence. Generated ignored build output is outside
+the file set; include nonignored task inputs and review relevant ignored artifacts
+separately if they affect behavior. Submodules and conflicted indexes are rejected.
+
+The following H2 plan sections are execution-only: Review packet, Fresh-context
+review, Security review, Complexity and technical debt, Verification Results and
+Lessons. Checkbox completion is also execution metadata. Updates there do not
+invalidate scope. Put requirements/design/amendments in their canonical scope
+sections; the helper cannot identify a hidden scope change written into a report.
+
+## Local completion and PR observations
+
+```text
+CP gate
+CP local-complete
+```
+
+The gate requires all declared passing commands, applicable reviews, unchanged
+evidence files and no open blocking findings. `local-complete` is terminal and
+cannot track a PR. Its status remains inspectable. Initialize a new checkpoint
+for new work; do not edit JSON to reopen a terminal task.
+
+For requested PR work, record E2E impact separately from executed tests, complete
+the local gate, publish through Columbus's checked wrapper, immediately link the
+PR in T3, then track it:
+
+```text
+CP impact --report <e2e-impact-report> --source-ref <actual-impact-tool-reference>
+CP gate
+CP track-pr --url https://github.com/owner/repo/pull/123
+```
+
+The parent obtains a fresh live GitHub observation and writes this shape:
+
+```json
+{
+  "url": "https://github.com/owner/repo/pull/123",
+  "head": "<full-current-head-sha>",
+  "base": "<full-current-base-sha>",
+  "state": "OPEN",
+  "mergeable": true,
+  "reviews_satisfied": true,
+  "unresolved_threads": 0,
+  "required_checks": [{"name": "<actual-check>", "status": "completed", "conclusion": "success"}],
+  "observed_at": "<UTC-ISO-8601-time>",
+  "source_ref": "<actual-GitHub-read-reference>"
+}
+```
+
+Include every expected check from live policy. Missing/unknown expected checks
+remain pending. The helper cannot discover branch protection, authenticate this
+file or detect a deliberately omitted check. Its strict readiness path accepts
+successful completed checks, satisfied reviews, zero unresolved threads, a
+mergeable open PR, matching current head/base and a clean checkout. A project-
+authorized skipped/neutral exception must remain reported as blocked in this
+helper rather than relabelled as success.
+
+```text
+CP ready --observation <fresh-observation.json>
+CP complete --observation <fresh-merged-or-closed-observation.json>
+```
+
+Observations expire after five minutes. Ready is repairable and monitored, not
+terminal. Merged/closed observations require the tracked URL, full observed head,
+timestamp and source reference but can complete a blocked/stale local checkout.
+The helper does not merge or attach/detach watches.
+
+## Block, resume and inspect
+
+```text
+CP block --reason <missing-prerequisite-or-decision>
+CP resume
+CP models --catalog <current-catalog> --selection <reconfirmed-map> --user-ref <answer-reference>
+CP status
+CP path
+```
+
+Resume invalidates model consent for new work until reconfirmed. An unchanged
+model map preserves otherwise current evidence. Refresh actual external state
+and source requirements before continuing. Stop the old watch before an explicit
+handoff; a receiving thread records its ownership and attaches its own watch.
+
+These records improve freshness and traceability. Approval, model catalogs,
+reviewer provenance, report verdicts and remote observations still rely on honest
+host execution. Neither a checkpoint nor a report proves that arbitrary code is safe.

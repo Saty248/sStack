@@ -3,10 +3,20 @@
 import argparse
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 BUNDLE = Path(__file__).resolve().parent / "skills"
 DEFAULT_TARGETS = "shared,cursor,claude"
+V2_DEPENDENCIES = (
+    "deliver/scripts/checkpoint.py", "deliver/scripts/pstack.py",
+    "deliver/vendor/pstack/skills/swarm/SKILL.md",
+    "deliver/vendor/pstack/skills/arena/SKILL.md",
+    "deliver/vendor/pstack/skills/interrogate/SKILL.md",
+    "jam/SKILL.md", "sentry/SKILL.md", "coolify-logs/SKILL.md",
+    "digitalocean-db-readonly/SKILL.md", "digitalocean-db-readonly/scripts/query.py",
+    "deliver-v2/scripts/checkpoint.py", "deliver-v2/scripts/route.py",
+)
 
 
 def install(home, targets, mode):
@@ -22,6 +32,17 @@ def install(home, targets, mode):
     sources = sorted(p for p in BUNDLE.iterdir() if p.is_dir())
     if not sources or not (BUNDLE / "deliver/SKILL.md").is_file():
         raise ValueError("Incomplete skill bundle")
+    if mode != "uninstall":
+        if (BUNDLE / "deliver-v2").exists():
+            missing = [name for name in V2_DEPENDENCIES if not (BUNDLE / name).is_file()]
+            if missing:
+                raise ValueError("Incomplete DeliverV2 dependencies: " + ", ".join(missing))
+        result = subprocess.run(
+            [sys.executable, str(BUNDLE / "deliver/scripts/pstack.py"), "--check"],
+            text=True, capture_output=True)
+        if result.returncode:
+            raise ValueError("Invalid bundled pstack: " + (result.stderr or result.stdout).strip())
+        print(result.stdout.strip())
     actions = []
     errors = []
     for target in dict.fromkeys(targets):
@@ -40,8 +61,8 @@ def install(home, targets, mode):
             elif exists:
                 if not (dest / "SKILL.md").is_file():
                     errors.append("Invalid existing skill: " + str(dest))
-                elif source.name == "deliver":
-                    errors.append("Existing deliver preserved; choose another target: " + str(dest))
+                elif source.name in {"deliver", "deliver-v2"}:
+                    errors.append("Existing " + source.name + " preserved; choose another target: " + str(dest))
                 else:
                     actions.append(("preserved", dest, source))
             elif mode == "check":

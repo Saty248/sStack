@@ -8,9 +8,19 @@ merged or closed. Passing CI reports readiness and keeps monitoring active.
 This repository is personal tooling. Install it in your home directory; it adds
 no workflow files, dependencies, or configuration to an application repository.
 
+For the newer Columbus-specific pipeline, read [DeliverV2](README-deliver-v2.md).
+It adds per-run model confirmation, automatic Jam/Sentry evidence routing,
+Coolify and read-only PostgreSQL skills, and content-bound review/test receipts.
+The original `/deliver` and its checkpoint format remain available.
+
 ## What runs where
 
 - `skills/deliver/SKILL.md` is the coordinator.
+- Columbus-specific routing lives in deliver's project profile and reads the
+  active checkout's workflow, plan, verify, and review policy.
+- Bundled pstack supplies subagent coordination through a small host adapter.
+  Its source stays inside deliver; the installer creates no separate top-level
+  pstack links. Some hosts also discover nested upstream skills.
 - T3 runs the agent/tools and resumes the thread on PR events.
 - Bundled personal skills supply general engineering stages.
 - The target project's own instructions, skills, hooks, review gates, and
@@ -41,7 +51,7 @@ combination of `shared,codex,cursor,claude`. The optional `codex` target is
 `$CODEX_HOME/skills` (normally `~/.codex/skills`); avoid installing duplicate
 Codex entries unless your setup needs that location.
 
-An existing unrelated `deliver` is a conflict and is never overwritten.
+An existing unrelated `deliver` or `deliver-v2` is a conflict and is never overwritten.
 Existing personal dependency skills are preserved and reported. The coordinator
 must read their actual installed instructions. New links point to this clone,
 so keep it at a stable path. Start a fresh T3 provider session after installation
@@ -64,6 +74,44 @@ python3 install.py --uninstall
 
 Uninstall only removes links whose targets belong to this clone. Existing skills
 and local task checkpoints remain.
+
+## Use the global skill for Columbus
+
+Keep this clone at `~/src/agent-workflows` and run the installer above. Open a
+conversation in your Columbus checkout or worktree and invoke `/deliver` (or
+`$deliver`, depending on the provider). No Columbus PR or repository configuration
+change is needed to install or use the global skill. A new session refreshes
+the skill catalog; existing links already point at the updated source.
+
+For local work, for example:
+
+> Use deliver to plan a fix for duplicate notifications. After I approve the
+> plan, implement and verify it locally. Do not create or update a PR.
+
+Deliver follows Columbus's live project gates and stops at the requested local
+endpoint. PR publication and monitoring happen only when requested. Existing
+checkpoint state and the owner's installed personal skills are preserved.
+
+### Refresh pstack
+
+The full, unmodified upstream `pstack/` subtree is bundled under
+`skills/deliver/vendor/pstack`. The MIT license and pinned file manifest travel
+with the global skill. Installation validates the bundle offline and does not
+run upstream setup, scripts, hooks, or automations.
+
+```bash
+python3 skills/deliver/scripts/pstack.py --check
+python3 skills/deliver/scripts/pstack.py --ref <full-upstream-commit-sha>
+git diff -- skills/deliver/vendor
+python3 -m unittest discover -s tests -v
+python3 install.py --check
+```
+
+The refresh command downloads the selected commit from `cursor/plugins`; moving
+branch names are rejected. It refuses to overwrite a modified bundle. Review
+the upstream diff and any adapter assumptions before using the refreshed copy.
+Update the recorded version in `DEPENDENCIES.md` when refreshing. Host mappings
+and project policy stay outside upstream files, making future refreshes smaller.
 
 ## Start a task
 
@@ -94,6 +142,41 @@ Explicit skill syntax such as `$deliver` or a slash menu depends on the provider
 and T3 version. The plain-language invocation above is the portable starting
 point. If deliver is absent from the refreshed catalog, give the installed
 `~/.agents/skills/deliver/SKILL.md` path explicitly and inspect discovery.
+
+## Standalone Jam and Sentry skills
+
+`/jam` and `/sentry` are separate, explicitly invoked skills. They are not part
+of V1 deliver's pipeline. DeliverV2 can read their procedures automatically for
+supplied targets within an authorized task. Their standalone Codex metadata
+still disables implicit invocation. The installer links them globally alongside
+both coordinators. No application-repository changes are needed.
+The separate `sentry:sentry` plugin skill uses the REST API; this
+repository's `sentry` skill uses MCP and does not require its API-token script.
+
+Register the official remote servers in your global Codex configuration once:
+
+```bash
+codex mcp add jam --url https://mcp.jam.dev/mcp
+codex mcp add sentry --url https://mcp.sentry.dev/mcp/skytrade-hq
+```
+
+Complete the browser sign-in prompted by the host for each connection. If the
+configuration already exists, inspect it before changing it. To authenticate an
+existing registration, use `codex mcp login jam` or `codex mcp login sentry`.
+Credentials remain in the client's local authentication store, not this repo.
+Start a fresh session to load the added tools. The installer manages skill
+links only; it does not register servers or sign in on another machine.
+
+Examples:
+
+> /jam Inspect https://jam.dev/c/RECORDING_ID and explain the failure using the
+> recording, console logs, and network evidence. Do not post comments.
+
+> /sentry Show unresolved issues in skytrade-hq for the last 24 hours. Group by
+> project and explain the most significant failures. Do not change issue status.
+
+Jam documentation: <https://jam.dev/docs/jam-mcp>.
+Sentry MCP documentation: <https://mcp.sentry.dev/>.
 
 ## Workflow and skill routing
 
@@ -300,5 +383,11 @@ python3 install.py --check
 
 Tests exercise approval invalidation, repair transitions, private checkpoint
 storage, ready-to-repair transitions, merged/closed outcomes, installer conflicts,
-idempotence, uninstall, and shell-safe paths.
-No application services or Docker containers are started.
+idempotence, uninstall, shell-safe paths, pinned pstack integrity, and safe
+upstream imports. Installed deliver links also retain access to bundled pstack
+without creating separate top-level pstack skill links. Nested skill discovery
+depends on the host.
+The V2 suite also exercises model confirmation, content/review freshness,
+incident-link routing, endpoint isolation and a fixture PostgreSQL client.
+No live production services or Docker containers are started. See
+[V2 verification and limitations](docs/deliver-v2-testing.md).

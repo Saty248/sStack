@@ -1,0 +1,12 @@
+interface:
+  display_name: "Jam"
+  short_description: "Inspect Jam recordings with the Jam MCP server"
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "jam"
+      description: "Official Jam MCP server"
+      transport: "streamable_http"
+      url: "https://mcp.jam.dev/mcp"
+policy:
+  allow_implicit_invocation: false

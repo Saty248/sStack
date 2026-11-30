@@ -1,0 +1,41 @@
+# Requested PR operations
+
+The checkout's `create-pr`, checked wrapper, review policy and live protections
+own publication. Follow the host rules first and the existing
+[T3 lifecycle reference](../../deliver/references/t3.md) for shared details.
+
+Before external writes, complete the final classification, actual required
+checks/proofs, fresh reviewers, unchanged review reports, E2E impact and checked
+packet. Review staged files and preserve unrelated work. The wrapper may stage
+all changes; do not publish unrelated files accidentally.
+
+After every create/push, the next call links every affected PR to the current
+T3 thread. Record URL/head and use the V2 local gate/remote observation helpers.
+A pushed commit or green local test is not proof of current remote readiness.
+
+When requested delivery includes ongoing maintenance, the parent uses
+`watch_pull_request` after actionable work. End the turn while waiting. On each
+wake, read the PR first. A confirmed merge/closure takes priority over repairs.
+No shell polling, sleep loop, scheduler or delegated PR watcher. Follow a running
+delegate's `next` rather than polling it for updates.
+
+For an open PR, inspect current head/base/checks/reviews/threads/mergeability.
+Distinguish an intentional AI-review hold from an ordinary CI failure. Do not
+request, trigger or wait for Kody reviews. This preference does not authorize
+editing CI, branch protection or repo policy. Use a documented manual rerun only
+within the user's authorization; otherwise report the dependency.
+
+Resolve clear conflicts against the latest branch/base while preserving both
+intents. Fix valid in-scope comments and actual CI failures through the full
+amend/verify/fresh-review cycle. Do not force-push. Reply/resolve review threads
+only within authorized PR work, and resolve only fully addressed findings.
+
+Report ready once per new head/state and keep the requested watch. Record the
+fresh observation with V2 `ready`. A late change can reopen the loop. Human
+approvals, merge, auto-merge, draft status and deployment need the corresponding
+user authorization. Do not infer them from a request to open a PR.
+
+Before final handoff on a terminal outcome, explicit stop or ownership transfer,
+call `unwatch_pull_request` for watches owned by this thread. A receiving thread
+reads the plan/checkpoint and actual live state, reconfirms models and attaches
+its own watch. Report an unavailable watcher instead of claiming active monitoring.

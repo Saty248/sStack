@@ -1,0 +1,5 @@
+interface:
+  display_name: "Coolify logs"
+  short_description: "Inspect scoped runtime and deployment logs through MCP"
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,100 @@
+# DeliverV2 verification
+
+## Run the local suite
+
+From the agent-workflows clone:
+
+```bash
+python3 -m unittest discover -s tests -v
+python3 skills/deliver/scripts/pstack.py --check
+python3 install.py --check
+```
+
+The tests use temporary Git repositories, private task directories, temporary
+home directories, synthetic model catalogs and fixture reviewer/PR references.
+The DB integration fixture is a fake psql process. It does not connect to a
+real cluster or establish that a real TLS handshake succeeds.
+
+## Covered behavior
+
+| Area | Observable check |
+| --- | --- |
+| Startup models | Workers/approval cannot proceed before confirmation; unavailable model/effort, excess capacity and invalid Arena configuration are rejected |
+| Scope | New executable scope needs reconciliation; execution-only plan reports/checkboxes preserve current receipts |
+| Commands | Missing/failing/changed-during-run commands cannot satisfy the gate; latest failures override earlier passes |
+| Artifact freshness | Dirty/untracked/partially staged changes and changed receipt files invalidate evidence |
+| Publication identity | Staging/committing identical reviewed content preserves local content evidence; readiness separately checks current head/base and clean state |
+| Reviews | Fresh kickoff IDs, current artifact and configured models are required; complexity shares the adversarial run and security is separate |
+| Findings | Open blocking findings stop completion; resolution/amendment requires renewed evidence; acceptance needs an authority reference |
+| Resume | Model consent is reconfirmed before new agent work; private state remains outside the project |
+| Endpoints | Local tasks cannot track PRs; PR tasks need impact plus fresh remote evidence; merged/closed are terminal |
+| URL intake | Both incident links route, duplicate targets collapse, query secrets disappear, and unrelated/settings/lookalike targets do not trigger extraction |
+| DB connection | Private credential files, selected identity, verified-TLS settings, temporary password cleanup and read-only sessions reach the fixture client |
+| DB restrictions | Detected admin/write privileges and unsafe SQL stop the request; sensitive output/error values are redacted and oversized responses are explicit |
+| Installer | Existing skills are preserved, coordinator conflicts preflight atomically, V2 dependencies resolve through installed links and uninstall removes owned links only |
+| Upstream | Existing pstack manifest/import safety and V1 workflow tests remain in the suite |
+
+The local suite does not launch actual multi-model review agents. Fixture report
+IDs test the recordkeeping/gates, not independent reviewer reasoning.
+
+## Package validation on 2026-11-30
+
+The completed local suite passed all 51 tests. Skill-creator validation passed
+for deliver, deliver-v2, jam, sentry, coolify-logs and digitalocean-db-readonly.
+Invocation metadata checks and Markdown link/catalog checks passed. The existing
+pstack manifest verified all 554 files without upstream edits.
+
+The real global installation and its `--check` passed for shared/Codex discovery,
+Cursor and Claude. No live Jam/Sentry target was queried for this package test,
+no Coolify connection was configured, and no real PostgreSQL connection or TLS
+handshake was tested. At validation time, psql was not installed on this server.
+Those service checks remain task-specific prerequisites, not passing test claims.
+
+## Skill/package validation
+
+Validate each new or changed skill with the host's skill-creator
+`scripts/quick_validate.py` when available. Validate relative documentation links
+against the real clone and check `agents/openai.yaml` invocation policies.
+
+Check a trial install with a temporary home before the real user install. Start
+a fresh provider session and inspect skill discovery. Model-based implicit skill
+selection cannot be proven by a filesystem/link test.
+
+## Live-service checks
+
+Only perform these checks for a requested real target with its required access.
+Do not gather production secrets or create test incidents merely to complete a
+package test run.
+
+1. **Jam:** authenticate the official MCP, read one supplied recording and
+   confirm the available timeline/evidence types. Record processing/access gaps.
+2. **Sentry:** authenticate the org-scoped MCP and read one requested issue/event
+   with the actual project/environment/time filters. Do not mutate its status.
+3. **Coolify:** confirm the selected instance's version/MCP switch, Access auth
+   and token scope. Read the selected resource and a capped log sample without
+   calling deploy/control/environment-secret tools.
+4. **PostgreSQL:** ensure psql is installed, the restricted role and network path
+   exist, and the CA matches. Run a focused read and role verification. Do not
+   test production writes to establish restrictions.
+5. **Model execution:** confirm the actual selected models/effort and fresh-context
+   launch mechanism. Record real execution references. Do not claim fixture IDs
+   establish a live independent review.
+
+As implemented, missing service credentials/connections and psql remain setup
+prerequisites when absent on a host. The global installer does not supply them.
+Report which live checks ran and which remained unverified in each real task.
+
+## Trust limits
+
+The checkpoint cannot authenticate user-message references, host capability
+catalogs, actual reviewer independence, hand-labelled verdicts or remote JSON
+observations. It cannot enumerate live required CI from a caller-supplied list.
+Host execution, current project rules and complete external reads remain necessary.
+
+The database helper screens a conservative SQL subset and uses PostgreSQL
+permissions/read-only transactions. It is not a sandbox for arbitrary SQL,
+extensions or security-definer side effects. Output redaction is incomplete for
+nested/free-text sensitive data. Read the connector reference before use.
+
+Optional formal verification requires its own tooling and an honest mapping to
+code. A bounded model/proof does not establish properties of unrelated behavior.
