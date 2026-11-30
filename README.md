@@ -26,6 +26,13 @@ for setup requirements, queue and timeout behavior, and interception limits.
 The separate [host scheduler guide](packaging/README.md) covers installation,
 including the opt-in dynamic-memory estimate and its limitations.
 
+## Standalone development cleanup
+
+The separate [dev-cleanup utility](dev-cleanup/README.md) provides guarded Docker
+and merged-PR worktree cleanup through a daily T3 task. It has its own installer,
+per-machine settings, and image-use tracker. Deletion stays disabled until the
+first dry-run is reviewed; the main installer does not install this utility.
+
 ## What runs where
 
 - `skills/deliver/SKILL.md` is the original coordinator; `skills/deliver-v2/SKILL.md`

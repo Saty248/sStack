@@ -1,0 +1,17 @@
+[Unit]
+Description=Track Docker image use for development cleanup
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/share/dev-cleanup/track_usage.py --config %h/.config/dev-cleanup/config.json
+Restart=always
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+Nice=10
+CPUWeight=10
+MemoryMax=192M
+
+[Install]
+WantedBy=default.target
