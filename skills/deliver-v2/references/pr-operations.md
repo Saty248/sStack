@@ -16,10 +16,14 @@ ordinary final response, use `handoff`; for an attached PR watch, pass its actua
 call reference with `--watch-ref`. A real blocker needs a recorded evidence
 reference. A helper record does not itself attach a T3 watch.
 
-Before external writes, complete the final classification, actual required
-checks/proofs, fresh reviewers, unchanged review reports, E2E impact and checked
-packet. Review staged files and preserve unrelated work. The wrapper may stage
-all changes; do not publish unrelated files accidentally.
+Before external writes, complete final classification, non-hook checks/proofs,
+fresh reviewers, unchanged review reports, E2E impact and the checked packet.
+Apply the [personal pre-push override](../../deliver/references/columbus.md#personal-verification-override):
+capture the checked wrapper as `check:pre-push`, letting its actual push run the
+hook before PR opening. Link immediately, then run the full checkpoint gate and
+track the PR. Do not add manual `verify` or a separate hook-producing push.
+Commit the final reviewed artifact before capturing the wrapper; preserve
+unrelated work and do not let its optional auto-commit introduce new changes.
 
 After every create/push, the next call links every affected PR to the current
 T3 thread. Record URL/head and use the V2 local gate/remote observation helpers.

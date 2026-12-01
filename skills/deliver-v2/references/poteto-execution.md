@@ -48,6 +48,7 @@ handoff means ready for the project gate; it grants no publication permission.
 | Babysit/Shipping watchers and stack operations | The parent uses T3 PR events and the same repair gate. No upstream watch script or second lifecycle controller. Resolve clear authorized conflicts under project rules without force-push. |
 | Only run-proven findings survive | Keep that criterion inside the selected executable-challenge method. Canonical Columbus policy/security/scaling findings retain their authority. |
 | Direct Maven | Every participating local Maven call uses the configured host scheduler. Preserve required wrapper behavior; missing scheduler blocks that work. |
+| Blanket pre-commit/final Maven checks | Apply the user's [pre-push verification override](../../deliver/references/columbus.md#personal-verification-override). Workers and the parent use actual hook evidence instead of invoking Columbus `verify` or repeating full-suite checks. |
 | Long queue/build waits | Use resumable command sessions, short initial yields and one wait of at most 10 seconds per tool call. Return control between waits, report queue status every 30–60 seconds and handle user steering. Do not detach the command or occupy the parent with one long blocking tool script. |
 | Broad MCP/external-action autonomy | Readers stay within the requested investigation. Comments, issue changes, messages, deploys and administration need corresponding user authorization. |
 
@@ -97,7 +98,7 @@ an external Cursor command ran or was reproduced identically.
 
 | Mode trigger | Columbus/T3 binding |
 | --- | --- |
-| Before commit: cursor-team-kit /deslop | Columbus author code-review, project ponytail-review and actual formatting/lint/verification checks selected by policy. This profile does not invoke /deslop. |
+| Before commit: cursor-team-kit /deslop | Columbus author code-review, project ponytail-review and actual formatting/lint under the personal pre-push override. This profile does not invoke /deslop or the repo's manual `verify` skill. |
 | Before review: no-comments | Read the bundled skill and Comment Sicko role. Use the confirmed implementer model for scoped author-side edits. Preserve mandatory project/legal/safety material where project constraints conflict with deletion instructions. Integrate accepted fixes, then rerun affected evidence. This is not an independent Columbus review. |
 | UI/CLI shipping: control-ui/control-cli | The confirmed verifier drives the actual project behavior facility named in the approved Test Plan. Use existing UI/API/CLI tests or authorized control tooling. Compilation alone is not behavior proof. Do not claim the Cursor control skills ran. |
 | Required behavior facility missing | Record that proof as blocked. Create/repair verification only within approved scope using the relevant upstream method. No unrelated substitute check. |
@@ -120,5 +121,8 @@ requirements or execution policy makes old receipts stale. Obtain new required
 reviewers; an old agent is not a fresh pass. Material scope changes return to
 approval. Missing proof and repeated unproductive repairs remain blockers.
 
-After the gate, V2 records local completion or uses Columbus publication. PR
-feedback repeats this loop. Human approvals and live repository rules still apply.
+For local work, the gate precedes local completion. For requested PR work, follow
+the override's checked-wrapper/receipt ordering: complete non-hook prerequisites,
+capture the actual pre-push hook through publication, link immediately, then
+gate and track the PR. PR feedback repeats this loop. Human approvals and live
+repository rules still apply with the declared verification override.
