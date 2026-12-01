@@ -32,6 +32,9 @@ ROLES = {"investigator", "implementer", "verifier", "adversarial", "security"}
 PANELS = {"arena_candidates", "arena_judge", "interrogate"}
 REPORT_ROLE = {"complexity": "adversarial", "adversarial": "adversarial",
                "security": "security", "interrogate": "interrogate"}
+WORK_ROLE = {"implementation": "implementer", "author-cleanup": "implementer",
+             "verification": "verifier"}
+PLAYBOOKS = PSTACK / "skills/poteto-mode/playbooks"
 REPORT_SECTIONS = {"review packet", "fresh-context review", "security review",
                    "complexity and technical debt", "verification results", "lessons"}
 TERMINAL = {"local-complete", "merged", "closed"}
@@ -66,7 +69,7 @@ def read_json(path):
 
 
 def execution_policy():
-    paths = [V2 / "SKILL.md", *sorted((V2 / "references").glob("*.md")),
+    paths = [V2 / "SKILL.md", Path(__file__).resolve(), COMMON, *sorted((V2 / "references").glob("*.md")),
              PSTACK / "skills/poteto-mode/SKILL.md", PSTACK / "skills/poteto-mode/worker.md", MANIFEST]
     return sha(packed({str(path.relative_to(SKILLS)): sha(path.read_bytes()) for path in paths}))
 
@@ -80,6 +83,7 @@ def runtime_profile(project, state):
     roles = state["models"]["selection"]["roles"]
     return {
         "engine": "poteto-mode", "run_owner": "current-main-agent",
+        "execution_loaded": execution_current(project, state),
         "upstream_ref": manifest["ref"], "execution_policy_sha256": execution_policy(),
         "engine_skill": str(PSTACK / "skills/poteto-mode/SKILL.md"),
         "worker_instructions": str(PSTACK / "skills/poteto-mode/worker.md"),
@@ -254,11 +258,56 @@ def require_approval(state):
         raise ValueError("Plan scope changed; record an amendment or obtain approval")
     if state["phase"] == "blocked":
         raise ValueError("Resume the blocked task before proceeding")
+    if state.get("intent", "deliver") != "deliver":
+        raise ValueError("Planning-only scope does not authorize implementation; start a delivery task")
+    require_execution(Path(state["project"]), state)
+
+
+def execution_context(project, state, playbook):
+    return sha(packed({"policy": execution_policy(), "playbook": playbook,
+                       "models": state.get("models", {}).get("selection"),
+                       "scope": sha(plan_scope(state["plan"])), "revision": state["revision"],
+                       "base": common.git(project, "rev-parse", state["base_ref"] + "^{commit}")}))
+
+
+def execution_current(project, state):
+    execution = state.get("execution", {})
+    return bool(execution.get("loaded") and execution.get("context") ==
+                execution_context(project, state, execution.get("playbook")))
+
+
+def require_execution(project, state):
+    require_models(state)
+    if not execution_current(project, state):
+        raise ValueError("Read the current full-mode bootstrap before execution: bootstrap --playbook <name>")
+
+
+def bootstrap_packet(project, state, playbook):
+    profile = runtime_profile(project, state)
+    files = [V2 / "references/poteto-execution.md", PSTACK / "skills/poteto-mode/SKILL.md",
+             PLAYBOOKS / (playbook + ".md")]
+    sections = ["# DeliverV2 execution bootstrap\n\nRead every section below in full. "
+                "Do not redirect these instructions to files or /dev/null. If tool output "
+                "is truncated, read the missing ranges before proceeding."]
+    for path in files:
+        sections.append("## " + str(path) + "\n\n" + path.read_text())
+    sections.append("## Confirmed task context\n\n```json\n" + json.dumps(profile, indent=2) + "\n```")
+    sections.append("## Continue through the requested endpoint\n\n"
+                    "After actual scope/model approval, perform the next required phase without "
+                    "another finish request. Follow the playbook's delegation requirements. "
+                    "Register work-start before implementation, author-cleanup and verifier launches; "
+                    "record unchanged reports with work. Canonical reviewers remain outside worker.md. "
+                    "Use next after each phase and handoff before ending. Outstanding runnable checks "
+                    "are next actions, not a blocker or a completed delivery. Only a required human "
+                    "decision, planning-only endpoint, recorded evidenced blocker, completed local "
+                    "endpoint or attached PR watch permits handoff.")
+    return "\n\n".join(sections)
 
 
 def required_keys(state):
     keys = {"check:" + value for value in state["checks"]}
     keys |= {"proof:" + value for value in state["proofs"]}
+    keys |= {"work:" + kind for kind in WORK_ROLE}
     if state["tier"] != "S0":
         keys |= {"review:adversarial", "review:complexity"}
     if state["tier"] in {"S2", "S3"}:
@@ -280,7 +329,10 @@ def gate(project, state):
     binding = identity(project, state)
     latest = {}
     for receipt in state["receipts"]:
-        if receipt["binding"] == binding:
+        matches = receipt["binding"] == binding
+        if receipt["key"] == "work:implementation":
+            matches = receipt.get("execution_context") == state["execution"]["context"]
+        if matches:
             latest[receipt["key"]] = receipt
     failures = []
     for key in sorted(required_keys(state)):
@@ -299,6 +351,56 @@ def gate(project, state):
     if adversarial and security and adversarial["run_id"] == security["run_id"]:
         failures.append("Security requires a separate fresh run")
     return {"passed": not failures, "binding": binding, "failures": failures}
+
+
+def continuation(project, state, watch_ref=None, agent_wait_ref=None, run_id=None, active=None):
+    result = {"task": state["task"], "phase": state["phase"], "may_end_turn": False,
+              "action": None, "checklist": []}
+    if state["phase"] in TERMINAL:
+        result.update(action="complete", may_end_turn=True)
+    elif state["phase"] == "blocked":
+        blocker = state.get("blocker")
+        result.update(action="blocked", may_end_turn=bool(blocker and blocker.get("evidence_ref")), blocker=blocker)
+    elif active:
+        result.update(action="reconcile-interrupted-command" if active.get("stale") else "monitor-command")
+    elif not state.get("models_confirmed"):
+        result.update(action="ask-models", may_end_turn=True)
+    elif not execution_current(project, state):
+        result.update(action="bootstrap")
+    elif state.get("intent", "deliver") == "plan-only":
+        result.update(action="present-plan-only", may_end_turn=True)
+    elif not state.get("approval") or sha(plan_scope(state["plan"])) != state["scope_sha256"]:
+        result.update(action="ask-plan-approval", may_end_turn=True)
+    else:
+        outcome = gate(project, state)
+        missing = {item.split(": missing or stale")[0].split(": failed or artifact changed")[0]
+                   for item in outcome["failures"]}
+        order = ["work:implementation", "work:author-cleanup", "work:verification"]
+        order += sorted(required_keys(state) - set(order))
+        result["checklist"] = [{"key": key, "passed": key not in missing} for key in order]
+        result["failures"] = outcome["failures"]
+        if any(f["severity"] == "blocking" and f["status"] == "open" for f in state["findings"].values()):
+            result["action"] = "repair-findings"
+        elif missing:
+            result["action"] = next(key for key in order if key in missing)
+        elif state["endpoint"] == "local":
+            result["action"] = "local-complete"
+        elif not state.get("pr"):
+            result["action"] = "publish-through-columbus"
+        else:
+            result.update(action="maintain-pr", may_end_turn=bool(watch_ref), watch_ref=watch_ref)
+        if agent_wait_ref:
+            run = state["runs"].get(run_id, {})
+            keys = (["work:" + run["kind"]] if run.get("kind") else
+                    ["review:adversarial", "review:complexity"] if run.get("role") == "adversarial" else
+                    ["review:" + run["role"]] if run.get("role") in {"security", "interrogate"} else [])
+            completed = {r["key"] for r in state["receipts"] if r.get("run_id") == run_id}
+            current = (run.get("execution_context") == state["execution"]["context"] if run.get("kind") else
+                       run.get("binding") == outcome["binding"])
+            if not keys or set(keys) <= completed or not current:
+                raise ValueError("Agent wait requires a current registered kickoff with reports still pending")
+            result.update(action="wait-agent", may_end_turn=True, agent_wait_ref=agent_wait_ref, run_id=run_id)
+    return result
 
 
 def receipt(state, directory, key, binding, artifact, passed, **extra):
@@ -427,6 +529,7 @@ def operate(args, project, directory):
         if plan.is_relative_to(directory):
             raise ValueError("Keep the plan separate from generated checkpoint state")
         state = {"version": 2, "project": str(project), "task": args.task,
+                 "intent": args.intent,
                  "plan": str(plan), "thread_ref": args.thread_ref,
                  "base_ref": args.base, "endpoint": args.endpoint, "tier": args.tier,
                  "policy_ref": args.policy_ref, "checks": args.check or ["verify"],
@@ -444,15 +547,24 @@ def operate(args, project, directory):
         result = dict(state)
         result["active_command"] = active_command(directory)
         try:
+            result["continuation"] = continuation(project, state, active=result["active_command"])
+        except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+            result["continuation"] = {"action": "reconcile", "may_end_turn": False, "error": str(exc)}
+        try:
             result["current_binding"] = identity(project, state)
             result["scope_matches"] = sha(plan_scope(state["plan"])) == state["scope_sha256"]
         except (OSError, ValueError, subprocess.CalledProcessError):
             result["current_binding"], result["scope_matches"] = None, False
         return result
+    if args.command in {"next", "handoff"}:
+        return continuation(project, state, getattr(args, "watch_ref", None),
+                            getattr(args, "agent_wait_ref", None), getattr(args, "run_id", None),
+                            active=active_command(directory))
     if state["phase"] in TERMINAL:
         raise ValueError("Task is complete; start a new task for additional work")
     if args.command == "profile":
         return runtime_profile(project, state)
+    packet = None
     if args.command == "models":
         catalog, selection = read_json(args.catalog), read_json(args.selection)
         validate_models(catalog, selection)
@@ -461,8 +573,14 @@ def operate(args, project, directory):
         state["models_confirmed"] = True
         if state["phase"] == "awaiting-models":
             state["phase"] = "implementing" if state["approval"] else "awaiting-approval"
-    elif args.command == "agent-ready":
+    elif args.command == "bootstrap":
         require_models(state)
+        context = execution_context(project, state, args.playbook)
+        state["execution"] = {"loaded": True, "context": context, "playbook": args.playbook,
+                              "policy_sha256": execution_policy(), "loaded_at": now()}
+        packet = bootstrap_packet(project, state, args.playbook)
+    elif args.command == "agent-ready":
+        require_execution(project, state)
         if args.role not in {"investigator", "arena_candidates", "arena_judge"}:
             require_approval(state)
         choices = state["models"]["selection"]["roles"].get(args.role, [])
@@ -520,6 +638,33 @@ def operate(args, project, directory):
         item.update(passed=code == 0 and unchanged, exit_code=code, timed_out=timed_out,
                     content_unchanged=unchanged, at=now(), artifact_sha256=sha(log.read_bytes()))
         state["phase"] = "validating"
+    elif args.command == "work-start":
+        require_approval(state)
+        role = WORK_ROLE[args.kind]
+        choices = state["models"]["selection"]["roles"][role]
+        if not any(v["provider"] == args.provider and v["model"] == args.model for v in choices):
+            raise ValueError("Work model is outside the confirmed role selection")
+        if args.run_id in state["runs"]:
+            raise ValueError("Use a new kickoff ID for each work run")
+        state["runs"][args.run_id] = {"kind": args.kind, "role": role, "provider": args.provider,
+                                     "model": args.model, "binding": identity(project, state),
+                                     "execution_context": state["execution"]["context"], "at": now()}
+    elif args.command == "work":
+        require_approval(state)
+        run = state["runs"][args.run_id]
+        if run.get("kind") != args.kind or run.get("execution_context") != state["execution"]["context"]:
+            raise ValueError("Work run has the wrong kind or a stale execution context")
+        if any(r.get("run_id") == args.run_id and r["key"] == "work:" + args.kind for r in state["receipts"]):
+            raise ValueError("Work run already reported; launch a new run for a new work pass")
+        binding = identity(project, state)
+        if args.kind == "verification" and run["binding"] != binding:
+            raise ValueError("Verifier must cover the unchanged current artifact")
+        report = args.report.read_text()
+        if not report.strip():
+            raise ValueError("Work report must be nonempty")
+        receipt(state, directory, "work:" + args.kind, binding, report, args.verdict == "pass",
+                execution_context=run["execution_context"], run_id=args.run_id,
+                provider=run["provider"], model=run["model"], source_ref=args.source_ref)
     elif args.command == "review-start":
         require_approval(state)
         choices = state["models"]["selection"]["roles"].get(args.role, [])
@@ -604,14 +749,18 @@ def operate(args, project, directory):
         state["phase"] = remote["state"].lower()
         state["remote"] = remote
     elif args.command == "block":
+        state["blocker"] = {"reason": args.reason, "evidence_ref": args.evidence_ref, "at": now()}
         state["phase"], state["models_confirmed"] = "blocked", False
     elif args.command == "resume":
         state["phase"], state["models_confirmed"] = "awaiting-models", False
+        state.pop("blocker", None)
+        if state.get("execution"):
+            state["execution"]["loaded"] = False
     state["history"].append({"at": now(), "action": args.command, "phase": state["phase"],
                               "reference": getattr(args, "user_ref", None) or
                               getattr(args, "reason", None) or getattr(args, "source_ref", None)})
     common.atomic_write(path, json.dumps(state, indent=2) + "\n")
-    return state
+    return packet if packet is not None else state
 
 
 def scheduled_command(command):
@@ -652,6 +801,7 @@ def main():
     init.add_argument("--base", required=True)
     init.add_argument("--thread-ref", type=common.nonblank, required=True)
     init.add_argument("--endpoint", choices=["local", "pr"], default="local")
+    init.add_argument("--intent", choices=["deliver", "plan-only"], default="deliver")
     requirements = commands.add_parser("requirements")
     for target in (init, requirements):
         target.add_argument("--tier", choices=["S0", "S1", "S2", "S3"], required=True)
@@ -661,6 +811,9 @@ def main():
     models = commands.add_parser("models")
     models.add_argument("--catalog", type=Path, required=True)
     models.add_argument("--selection", type=Path, required=True)
+    bootstrap = commands.add_parser("bootstrap")
+    bootstrap.add_argument("--playbook", required=True,
+                           choices=sorted(path.stem for path in PLAYBOOKS.glob("*.md")))
     for target in (models, commands.add_parser("approve")):
         target.add_argument("--user-ref", type=common.nonblank, required=True)
     amend = commands.add_parser("amend")
@@ -683,6 +836,16 @@ def main():
     review.add_argument("--report", type=Path, required=True)
     review.add_argument("--verdict", choices=["pass", "blocking"], required=True)
     review.add_argument("--source-ref", type=common.nonblank, required=True)
+    work_start = commands.add_parser("work-start")
+    work_start.add_argument("--provider", required=True)
+    work_start.add_argument("--model", required=True)
+    work = commands.add_parser("work")
+    for target in (work_start, work):
+        target.add_argument("--kind", choices=sorted(WORK_ROLE), required=True)
+        target.add_argument("--run-id", type=common.nonblank, required=True)
+    work.add_argument("--report", type=Path, required=True)
+    work.add_argument("--source-ref", type=common.nonblank, required=True)
+    work.add_argument("--verdict", choices=["pass", "blocking"], required=True)
     eligible = commands.add_parser("agent-ready")
     eligible.add_argument("--role", choices=sorted(ROLES | PANELS), required=True)
     eligible.add_argument("--provider", required=True)
@@ -700,13 +863,19 @@ def main():
     resolve.add_argument("--disposition", choices=["fixed", "mitigated", "accepted", "not-reproduced"], required=True)
     resolve.add_argument("--evidence-ref", type=common.nonblank, required=True)
     resolve.add_argument("--authority-ref", type=common.nonblank)
-    for name in ("status", "profile", "gate", "local-complete", "resume"):
+    for name in ("status", "profile", "gate", "local-complete", "resume", "next"):
         commands.add_parser(name)
+    handoff = commands.add_parser("handoff")
+    handoff.add_argument("--watch-ref", type=common.nonblank)
+    handoff.add_argument("--agent-wait-ref", type=common.nonblank)
+    handoff.add_argument("--run-id", type=common.nonblank)
     track = commands.add_parser("track-pr")
     track.add_argument("--url", required=True)
     for name in ("ready", "complete"):
         commands.add_parser(name).add_argument("--observation", type=Path, required=True)
-    commands.add_parser("block").add_argument("--reason", type=common.nonblank, required=True)
+    block = commands.add_parser("block")
+    block.add_argument("--reason", type=common.nonblank, required=True)
+    block.add_argument("--evidence-ref", type=common.nonblank, required=True)
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.task) or len(args.task) > 64:
         parser.error("Task must be a lowercase slug of at most 64 characters")
@@ -720,12 +889,14 @@ def main():
         if args.command == "path":
             print(directory)
             return
-        if args.command == "status":
+        if args.command in {"status", "next", "handoff"}:
             result = operate(args, project, directory)
         else:
             with common.locked(directory, blocking=False):
                 result = operate(args, project, directory)
-        print(json.dumps(result, indent=2))
+        print(result if args.command == "bootstrap" else json.dumps(result, indent=2))
+        if args.command == "handoff" and not result["may_end_turn"]:
+            return 1
         if args.command == "gate" and not result["passed"]:
             return 1
         if args.command == "run" and not result["receipts"][-1]["passed"]:

@@ -12,10 +12,23 @@ conducts the Columbus gate. Do not delegate the whole mode to another manager.
 The mode chooses the playbook and supporting methods; V2 supplies the task and
 project context, records evidence and controls completion/publication.
 
+Mandatory `bootstrap --playbook <name>` displays this adapter, the full mode and
+the selected playbook. Read its entire visible output, with missing ranges read
+if truncated. Redirected-to-file or discarded reads do not provide instructions
+to a model. Follow the playbook's actual delegation requirements. Record the
+implementation, author-cleanup and verification runs with `work-start`/`work`;
+canonical reviewers continue to use separate `review-start`/`review` records.
+
+Use `next` to follow the persisted checklist and `handoff` before an ordinary
+final response. After scope/model approval, continue without another finish
+request until the requested endpoint or a real decision/blocker. Outstanding
+runnable verification/review is a next action. The helper does not intercept
+arbitrary host tools or prevent a model from bypassing its instructions.
+
 Checkpoint `profile` emits current plan/base/endpoint, confirmed model routes,
-approval state, upstream pin and execution-policy identity. Generate it after
-model confirmation and refresh after approval, scope/model/policy changes or
-resume. Keep a file copy private and outside the project. Share needed context
+approval state, upstream pin and execution-policy identity. Generate it when a
+file copy is needed. Bootstrap is required after confirmation and resume, and
+after scope/model/policy changes. Keep a file copy private and outside the project. Share needed context
 only, never credentials or author conversation history with fresh reviewers.
 
 The engineering output is the current artifact, real check/behavior evidence,

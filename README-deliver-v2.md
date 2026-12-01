@@ -133,6 +133,26 @@ adapter, not spawning a second parent or enabling global mode rules.
 
 ## Complete loop
 
+Startup now uses mandatory `bootstrap --playbook <name>`. Its visible output
+contains the full adapter, upstream mode, selected playbook and confirmed context.
+A profile label, file hash or instruction read redirected to `/dev/null` does not
+satisfy the workflow. Read truncated output's missing ranges before work.
+
+Actual implementation, no-comments cleanup and independent behavior-verifier
+runs use `work-start`/`work` receipts. Required Columbus reviews remain separate.
+The checkpoint derives the remaining checklist through `next`; `handoff`
+rejects an ordinary final response while runnable required work remains. After
+scope/model approval, the agent continues without another finish request.
+Local completion requires `gate`, `local-complete`, then `handoff`.
+
+Explanation-only questions keep their read-only endpoint. Explicit planning-only
+tasks use `init --intent plan-only`; approval alone cannot turn them into coding.
+Genuine blockers require a saved reason and actual evidence reference. Active
+delegates and attached PR watches have explicit wait references. Host waiting
+instructions take precedence. The helper enforces its own operations; it does
+not intercept arbitrary tools, prove comprehension or control host turns.
+See [the command contract](skills/deliver-v2/references/evidence.md#execution-workers-and-continuation).
+
 In the diagram, A means sStack, C means Columbus and P means pstack.
 The linked skill map provides the exact files for each conditional route.
 
@@ -141,12 +161,12 @@ flowchart TD
     request["Describe the Columbus task"] --> context["A: DeliverV2 preflight<br/>C: AGENTS + workflow"]
     context --> models{"User confirms models,<br/>effort and concurrency"}
     models --> intake["A: Jam / Sentry / Coolify / DB readers<br/>Only relevant, accessible evidence"]
-    intake --> profile["A: derive confirmed runtime profile<br/>Same parent reads full P: poteto-mode"]
+    intake --> profile["A: mandatory visible bootstrap + confirmed context<br/>Same parent reads full P: poteto-mode + playbook"]
     profile --> investigation["P: select playbook + methods automatically<br/>C: investigator / diagnosing-bugs + live rules"]
     investigation --> design["C: plan + codebase-design + owning specs<br/>P: architect / arena when justified"]
     design --> approval{"User approves current scope"}
     approval -->|Revise| design
-    approval -->|Approve| implement["Refresh profile; P: execute selected playbook<br/>C: workflow + TDD + module rules"]
+    approval -->|Approve| implement["P: delegate implementation; A: work receipts<br/>C: workflow + TDD + module rules"]
     implement --> checks["C: verify + author checks + docs<br/>P: behavior / blast-radius / benchmark methods<br/>A: actual command receipts"]
     checks --> review["C: fresh adversarial + Ponytail/debt/scaling<br/>C: fresh security when required<br/>Outside P execution-worker profile"]
     review --> gate{"A: current-content evidence gate<br/>C: required checks and reports satisfied?"}
@@ -155,7 +175,7 @@ flowchart TD
     repair --> scope{"Material scope change?"}
     scope -->|Yes| approval
     scope -->|No: re-enter full mode| implement
-    gate -->|Pass, local task| local["A: finish + local-complete"]
+    gate -->|Pass, local task| local["A: finish + local-complete + handoff"]
     gate -->|Pass, requested PR| publish["C: create-pr + checked wrapper<br/>T3: immediately link PR"]
     publish --> remote["Read current head/base/checks/reviews"]
     remote -->|Actionable CI/comment/conflict| repair
@@ -312,7 +332,8 @@ reviewed bytes does not. Appending verification results/review reports to the
 canonical plan also avoids a self-invalidating evidence loop. Requirements and
 amendments belong in their scope sections, where changes require reconciliation.
 
-`profile` verifies the pinned bundle and emits model routes plus current
+Mandatory `bootstrap` verifies the bundle and emits full execution sources.
+Optional `profile` emits model routes plus current
 plan/base/endpoint/approval and host bindings. Generate it after confirmation,
 then refresh after approval or relevant changes. Keep any saved copy private
 outside the project. It does not interpret live Columbus policy for the parent.

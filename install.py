@@ -19,6 +19,8 @@ V2_DEPENDENCIES = (
     "digitalocean-db-readonly/SKILL.md", "digitalocean-db-readonly/scripts/query.py",
     "deliver-v2/scripts/checkpoint.py", "deliver-v2/scripts/route.py",
     "deliver-v2/references/poteto-execution.md", "deliver-v2/references/models.md",
+    "deliver/vendor/pstack/skills/poteto-mode/playbooks/feature.md",
+    "deliver/vendor/pstack/skills/poteto-mode/playbooks/bug-fix.md",
 )
 
 

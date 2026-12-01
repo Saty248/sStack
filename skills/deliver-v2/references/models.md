@@ -73,7 +73,8 @@ Do not present models from one vendor as a multi-vendor panel. Configure optiona
 panels only when available and authorized. Their counts do not override the
 maximum simultaneous workers; queue work to stay within observed capacity.
 
-Record the answer with checkpoint `models`. Before a child launch, run
+Record the answer with checkpoint `models`, then visibly read `bootstrap` for the
+selected playbook. Before a child launch, run
 `agent-ready` with its role, provider and model. An investigator or Arena design
 candidate can run before implementation approval. Coding/verifying/review roles
 also require the approved scope. If a selected model becomes unavailable, stop
@@ -84,8 +85,8 @@ The parent must obtain it from actual capabilities, not invent a permissive list
 
 ## Full-mode role binding
 
-Generate checkpoint `profile` after confirmation and refresh after approval or
-scope/model/policy changes. It is derived context, not a second configuration
+Run mandatory `bootstrap` after confirmation and again after resume or changed
+scope/model/policy. Optional `profile` is derived context, not a second configuration
 store. The same parent reads the full mode and selects its playbook. These
 bindings override upstream role defaults, automatic effort adjustments and
 fallback chains, including those inside routed skills:
@@ -110,6 +111,11 @@ Canonical reviewers receive their Columbus role and permitted minimal briefing,
 without worker.md, poteto-mode or author history. They can use the same selected
 model as another role while still being separate fresh executions. No execution
 worker or Comment Sicko report substitutes for that project review.
+
+Register actual implementation/cleanup/verifier kickoffs with `work-start` and
+record their unchanged reports with `work`. The completion gate requires those
+execution records as well as the independent project reports. Model confirmation
+does not authorize skipping the selected playbook's delegation requirements.
 
 ## Host execution
 

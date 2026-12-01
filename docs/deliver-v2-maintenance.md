@@ -71,6 +71,13 @@ the same skill files exist there.
 
 ## Troubleshoot startup and gates
 
+After the continuation fix, existing V2 checkpoints require resume, reconfirmed
+models, visible bootstrap and current execution-worker records plus proof/review
+receipts. `profile` alone no longer permits execution or completion. `next`
+identifies remaining work and `handoff` rejects premature finishes. Repeated
+finish requests should not be necessary after actual model/scope approval.
+Record a genuine blocker with `--evidence-ref`; do not abandon the task state.
+
 | Symptom | Check and resolution |
 | --- | --- |
 | V2 absent | Run installer `--check`, inspect global links and start a fresh provider session. Explicitly select the installed SKILL.md if discovery still misses it. |

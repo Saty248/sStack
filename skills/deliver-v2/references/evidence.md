@@ -31,10 +31,10 @@ CP init --plan <plan-file> --base origin/dev --tier S1 \
   --endpoint local --check verify --proof behavior
 CP models --catalog <observed-catalog.json> --selection <confirmed-selection.json> \
   --user-ref <actual-model-selection-message-reference>
-CP profile
+CP bootstrap --playbook feature
 CP agent-ready --role investigator --provider <provider> --model <model>
 CP approve --user-ref <actual-plan-approval-message-reference>
-CP profile
+CP next
 CP agent-ready --role implementer --provider <provider> --model <model>
 ```
 
@@ -48,6 +48,83 @@ observed catalog and capacity. `agent-ready` confirms eligibility without
 spawning anything. Investigator and Arena design roles can run before plan
 approval. All coding, verifier and review roles require approval.
 
+Use `--intent plan-only` on init when only a plan was requested. Approval of that
+plan does not permit implementation through this task. Start an explicitly
+authorized delivery task to implement it. Explanation-only requests do not need
+a delivery checkpoint or permission to change code.
+
+## Load the execution instructions
+
+`CP bootstrap --playbook <name>` requires confirmed models, verifies the bundle,
+and prints the full execution adapter, upstream mode and selected playbook, then
+the confirmed context and continuation rule. Read its stdout in the agent context
+with sufficient output capacity, for example 12,000 tokens. If truncated, read
+the missing ranges before proceeding. Do not redirect instruction reads into a
+file or `/dev/null` and claim that they were loaded. A saved file does not load
+itself into a model's context.
+
+Bootstrap records the policy, playbook, approved-scope revision, base and model
+selection it covers. It is required before agent eligibility, command execution,
+work/review receipts and completion. Repeat it after resume, scope/model/policy
+changes or a base move. Repeating an identical bootstrap preserves otherwise
+current evidence. On resume, unchanged model choices preserve current evidence
+but the instructions must be loaded again.
+
+## Execution workers and continuation
+
+Follow the upstream playbook's delegation requirement. Register each actual
+implementation owner, scoped no-comments cleanup agent and independent behavior
+verifier before launch. These are execution runs, separate from canonical
+Columbus adversarial/security review:
+
+```text
+CP work-start --kind implementation --run-id <unique-kickoff> \
+  --provider <confirmed-provider> --model <confirmed-implementer-model>
+CP work --kind implementation --run-id <same-kickoff> --report <unchanged-worker-report> \
+  --verdict pass --source-ref <actual-host-execution-ref>
+CP next
+```
+
+Repeat with kind `author-cleanup` using the implementer model and `verification`
+using the verifier model. A kickoff can complete once; a changed assignment uses
+a new kickoff. The cleanup agent reads the bundled no-comments skill and role.
+The verifier drives the approved behavior facility and reports actual evidence.
+It cannot edit the artifact during its run. Do not create synthetic reports or
+use the parent thread as a claimed child execution in real delivery.
+
+The implementation receipt records the execution context, allowing later
+scoped cleanup edits. Cleanup and verifier receipts bind to final file content;
+subsequent changes invalidate them. Report files remain hash-checked. A changed
+scope/base/model/policy invalidates the execution context. Final checks and
+canonical reviews still bind to the actual final artifact and finding round.
+Accepted cleanup fixes and verification-driven code changes require renewed
+affected evidence before the independent gate.
+
+`CP next` returns the next action and a checklist derived from persisted receipts.
+After scope/model approval, perform those actions without another finish prompt.
+It includes work receipts, command checks/proofs, required independent reports,
+findings and the requested endpoint. It does not launch tools or agents itself.
+
+Before an ordinary final response, run `CP handoff`. A nonzero result with
+`may_end_turn: false` means continue with its action. Passing checks alone do
+not permit handoff. A local delivery must first pass `gate` and `local-complete`.
+For requested PR maintenance, attach the actual T3 watch, then use
+`CP handoff --watch-ref <actual-watch-call-ref>` while waiting. Keep following
+host rules for watches, delegates and user interruptions.
+
+For a pending implementation/cleanup/verifier or canonical-review delegate,
+`CP handoff --agent-wait-ref <actual-running-child-ref> --run-id <registered-kickoff>`
+permits a wait only while that current kickoff still lacks its required report.
+A completed/stale kickoff cannot justify waiting. Follow a running T3 delegate's
+returned `next`; host waiting instructions take precedence over this recorder.
+
+A genuine blocker uses `CP block --reason <specific-reason> --evidence-ref
+<actual-failed-tool-or-required-decision-ref>`. Handoff then reports the saved
+blocker. Outstanding runnable checks/reviews are next actions, not a blocker.
+Human model/plan decisions, planning-only endpoints and terminal completion are
+also valid handoffs. These records cannot authenticate model comprehension,
+child identity or arbitrary tool use; there is no host end-turn interception.
+
 ## Derive the full-mode runtime profile
 
 `CP profile` is read-only and requires current model confirmation. It verifies
@@ -56,8 +133,10 @@ adapter paths, the upstream pin, model/effort routes, concurrency, task/base/pla
 endpoint, scope-approval status, required evidence keys and project hook pointers.
 There is no separate manager process or profile database.
 
-Generate it after model confirmation for read-only research, then again after
-approval and after model/scope/policy changes or resume. A profile with
+It is optional derived context, not activation evidence. `execution_loaded`
+reports whether the recorded bootstrap is current; the `engine` label alone
+does not establish that a mode ran. Refresh it when needed after approval or
+model/scope/policy changes. A profile with
 `approval_current: false` never authorizes coding. If a file copy is useful,
 write it in the private task directory outside the checkout with mode 0600. Pass
 only relevant context to workers. A profile contains no credentials.
@@ -208,6 +287,7 @@ Add the dated amendment to the canonical plan before changing code. Then:
 
 ```text
 CP amend --within-scope --reason <in-scope-repair-reason>
+CP bootstrap --playbook bug-fix
 CP resolve --id retry-1 --disposition fixed --evidence-ref <fix-reference>
 ```
 
@@ -232,7 +312,7 @@ The binding includes:
 - Tracked and nonignored untracked file bytes, paths, executable mode and symlinks.
 - A staged version that differs from the worktree and HEAD.
 - Approved plan scope, amendment revision, finding/requirement round and model map.
-- Execution-policy digest: V2 entrypoint/references, upstream mode/worker and
+- Execution-policy digest: V2 entrypoint/references and runtime helpers, upstream mode/worker and
   the complete bundle manifest. An upstream pin or adapter change invalidates
   earlier proof/review receipts even when application code is unchanged.
 
@@ -258,6 +338,7 @@ sections; the helper cannot identify a hidden scope change written into a report
 ```text
 CP gate
 CP local-complete
+CP handoff
 ```
 
 The gate requires all declared passing commands, applicable reviews, unchanged
@@ -313,9 +394,10 @@ The helper does not merge or attach/detach watches.
 ## Block, resume and inspect
 
 ```text
-CP block --reason <missing-prerequisite-or-decision>
+CP block --reason <missing-prerequisite-or-decision> --evidence-ref <actual-evidence-ref>
 CP resume
 CP models --catalog <current-catalog> --selection <reconfirmed-map> --user-ref <answer-reference>
+CP bootstrap --playbook <current-playbook>
 CP status
 CP path
 ```

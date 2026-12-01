@@ -11,6 +11,26 @@ canonical project plan and one V2 checkpoint. Poteto-mode is an execution policy
 not another manager or a background service. Keep the workflow package outside
 Columbus. Resolve this skill's real path before reading sibling resources.
 
+## Request intent and continuation
+
+An explanation or code-trace question is read-only unless the user requests a
+change. Answer that question without inventing an implementation task. For a
+change request, local delivery is the default and includes the whole loop below.
+Use `init --intent plan-only` only when planning alone was requested.
+
+After the user confirms scope and models, continue through implementation,
+author cleanup, behavior proof, selected checks, fresh project reviews, repairs
+and the requested endpoint. A passing focused test is an intermediate result.
+Do not end with "verification/review remains outstanding" when those phases can
+run. Do not wait for another "finish" or a repeated slash command. Use `next`
+after each phase and `handoff` before an ordinary final response. A rejected
+handoff means perform its next action. Genuine human decisions and evidenced
+blockers remain valid stops; do not weaken gates to avoid them.
+
+Keep an existing V2 task on V2 when the user says "continue" or "finish". An
+explicit request to switch coordinators is a new instruction, not an automatic
+state migration. The checkpoint is a recorder/gate, not a host end-turn hook.
+
 ## Bootstrap the run
 
 1. Identify the actual checkout, branch, existing changes and requested endpoint.
@@ -25,11 +45,15 @@ Columbus. Resolve this skill's real path before reading sibling resources.
 3. Select plan-only, local, requested PR delivery, or resume. Local is the default
    endpoint. Create/reuse the canonical Columbus draft plan; initialize/read the
    V2 checkpoint. Record the actual model-answer reference. Use the
-   [checkpoint reference](references/evidence.md) for commands.
-4. Generate `profile` after model confirmation. It verifies the pinned pstack
-   bundle and emits the current model routes, policy references, approval state
-   and endpoint. Keep a needed profile file private and outside the checkout.
-   Refresh it after approval, amendments, changed models/policy, or resume.
+   [checkpoint reference](references/evidence.md) for commands. The plan must
+   include the complete delivery bar, not just editing and one focused test.
+4. Run `bootstrap --playbook <name>` after model confirmation with enough tool
+   output capacity to read it in full. This prints the adapter, complete upstream
+   mode, selected playbook and confirmed task context. Consume that output in
+   the agent context. `cat > file`, `> /dev/null` and a hash/profile alone do not
+   load instructions. If output truncates, read the missing ranges before work.
+   Refresh bootstrap after scope/model/policy changes and resume. `profile` is
+   optional derived context, not an activation or completion receipt.
 5. On resume, refresh live project/PR state and run `resume`; reconfirm the saved
    model map before new agents. A V1 checkpoint is not a V2 checkpoint. Existing
    V2 receipts from the old execution policy need renewed evidence; do not rewrite
@@ -48,6 +72,14 @@ the explicit overrides, then read the full upstream
 mode under the adapter for investigation, design, implementation and repairs.
 Poteto-mode chooses its playbook and supporting skills; do not run a parallel
 V2 leaf-skill dispatcher or invoke a second full autopilot.
+
+The mandatory bootstrap displays these sources together; do not replace it
+with silent file reads. Follow the selected playbook's delegation requirement,
+including a code-writing owner when required. Do not silently implement in the
+parent instead. Register `work-start` before the implementation, no-comments
+cleanup and verifier agents, then record their unchanged reports with `work`.
+Use the confirmed role/model and actual host execution reference. Read
+[execution receipts](references/evidence.md#execution-workers-and-continuation).
 
 Use its goal-first style, applicable principles, prototype/design triggers,
 Swarm/Arena/Interrogate methods, author quality checks and actual behavior proof.
@@ -109,8 +141,11 @@ and request direction. Never weaken checks or manufacture a clean packet.
 
 ## Finish at the requested endpoint
 
-Run checkpoint `gate` and the personal finish assessment on current evidence.
-For local work, record `local-complete` and hand back results. No PR or watch.
+Run checkpoint `next`, satisfy its remaining items, then `gate` and the personal
+finish assessment on current evidence. For local work, record `local-complete`,
+run `handoff` and hand back results. No PR or watch. For a genuine blocker, use
+`block --reason <specific-blocker> --evidence-ref <actual-tool-or-decision-ref>`
+and report the uncompleted items. Merely not having run them is not a blocker.
 
 For requested PR delivery, complete Columbus `create-pr`'s final classification,
 fresh reviews, E2E impact and checked packet. Its wrapper and template own

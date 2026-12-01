@@ -20,6 +20,8 @@ real cluster or establish that a real TLS handshake succeeds.
 | Area | Observable check |
 | --- | --- |
 | Startup models | Workers/approval cannot proceed before confirmation; unavailable model/effort, excess capacity and invalid Arena configuration are rejected |
+| Mandatory bootstrap | A profile label cannot authorize work; bootstrap emits the exact adapter/mode/playbook and is required by execution/completion gates |
+| Continuation replay | Focused passing checks cannot permit handoff before execution records and reviews; local completion, planning-only, evidenced blockers and pending-delegate/PR waits have distinct stops |
 | Full-mode profile | Confirmation precedes profile generation; actual verifier/cleanup roles and fixed effort/concurrency are retained, absent optional panels stay empty, approval status follows scope changes and resume revokes confirmation |
 | Policy freshness | Adapter changes invalidate old command receipts; relocating an identical package preserves them; a modified upstream bundle prevents profile generation |
 | Scope | New executable scope needs reconciliation; execution-only plan reports/checkboxes preserve current receipts |
@@ -135,6 +137,60 @@ checkpoint are governed by skill instructions, not automatically intercepted.
 The full-mode update uses scheduler fixtures for regression checks and does not
 deploy/reconfigure a host service or claim a completed real Maven build. A real
 Columbus run still needs its configured scheduler and project toolchain.
+
+## Behavioral validation after the camera-thread audit
+
+The saved camera task demonstrated an actual early stop after approval: mode
+instructions were redirected away from model output and the agent ended with
+verification/review outstanding. Previous helper tests did not establish model
+compliance. The [continuation replay tests](../tests/test_delivery_continuation.py)
+exercise missing-bootstrap, focused-check-only, review-repair, planning-only,
+evidenced-blocker and pending-delegate/PR-wait cases through the real CLI.
+Their reports are deliberately synthetic; they are not live agent evidence.
+
+For a live check, [create a disposable fixture](../tests/create_delivery_sandbox.py)
+outside the source checkout. It has a failing renderer behavior proof, cheap
+checks, a canonical plan and independent S2 reviewer procedures, without Maven,
+services or credentials. Confirm actual model/effort/concurrency with the operator
+before launching the test coordinator and workers. Give that coordinator the
+user's task, approved scope and fixture paths, not an expected tool trace or fix.
+
+Inspect actual child runs, unchanged reports, fixture code/checks and checkpoint
+completion independently after it returns. Do not substitute fixture JSON for
+a real run. Record models, outcomes and limitations separately. This covers a
+local synthetic project, not production Columbus publishing, incident readers
+or live PR-event delivery.
+
+## Live validation on 2026-12-02
+
+The continuation fix completed 142 automated tests: 135 passed and 7 privileged/
+systemd cases skipped. The installed global links, V2 skill validator and all
+554 upstream hashes passed. Upstream pstack files remained unchanged.
+
+Two live evaluations used Codex GPT-6.1 Terra with medium reasoning. The operator
+confirmed that choice before any test agent launched. The limit was two test
+agents at once: the coordinator and one serial worker.
+
+- An explanation-only request answered the warning question from source and
+  left the fixture unchanged.
+- An approved local-delivery request used the visible full bootstrap and bug-fix
+  playbook, then real investigator, implementation, comment-cleanup, verifier,
+  adversarial/complexity and security agents. It reached local completion and
+  passed handoff without another finish request.
+- The behavior proof failed before implementation and passed all four input
+  combinations afterward. Parent verification independently reran the fixture
+  tests and renderer cases, checked allowed changed paths, checked that the proof
+  script was untouched, compared original reports with stored copies and verified
+  the current final evidence gate. The exact adapter/mode/playbook bodies were
+  present in the recorded bootstrap output.
+
+The live delivery began with the operator's scoped sandbox authorization and
+confirmed model choices. CLI replay tests cover approval pauses, repair findings
+and blocked/waiting transitions; the live run had no blocking review findings.
+This does not claim a literal interactive approval-dialog replay, browser/camera
+hardware verification, cross-provider execution, production Columbus delivery,
+external service access or live PR event handling. Real execution references and
+the private fixture checkpoint remain in the task's local validation artifacts.
 
 ## Full-mode execution limits
 

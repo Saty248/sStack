@@ -24,19 +24,19 @@ approvals apply throughout, not just at the end.
 flowchart TD
     prompt["Bug + Jam/Sentry links; local endpoint"] --> boot["V2: read live Columbus policy<br/>Ask models / effort / concurrency"]
     boot --> evidence["V2: Jam + Sentry readers<br/>Correlate request / UTC time / release"]
-    evidence --> profile["V2: profile<br/>Same parent reads full P: poteto-mode"]
+    evidence --> profile["V2: visible mandatory bootstrap<br/>Same parent reads full P: poteto-mode + playbook"]
     profile --> diagnose["P: bug-fix / runtime-forensics as relevant<br/>C: investigator + diagnosing-bugs"]
     diagnose --> plan["C: canonical plan + Test Plan"]
     plan --> approve{"User approves scope"}
     approve -->|Revise| plan
-    approve -->|Approve| build["Refresh profile; P: bug-fix execution<br/>C: regression / module rules / verify"]
+    approve -->|Approve| build["P: delegated bug-fix; V2: work receipts<br/>C: regression / module rules / verify"]
     build --> author["P: no-comments + proof<br/>C: author checks + real scenario"]
     author --> review["Fresh C reviewers outside mode workers<br/>Adversarial + complexity; security if required"]
     review --> gate{"V2 + C final gate"}
     gate -->|Finding / missing proof| repair["Record finding + plan amendment<br/>P: repair; new checks + new reviewers"]
     repair -->|Within scope| build
     repair -->|Material scope change| approve
-    gate -->|Pass| done["Local complete<br/>Diff + evidence + limitations"]
+    gate -->|Pass| done["Local complete + handoff<br/>Diff + evidence + limitations"]
 ```
 
 ### What runs and why
@@ -48,7 +48,8 @@ flowchart TD
    console and relevant timeline evidence. `skills/sentry/SKILL.md` reads the
    exact issue/event, stack and release. The parent checks request/trace IDs,
    time, environment and release before treating them as one incident.
-3. `skills/deliver-v2/scripts/checkpoint.py profile` derives confirmed routes
+3. `skills/deliver-v2/scripts/checkpoint.py bootstrap --playbook bug-fix` displays
+   the execution sources and derives confirmed routes
    and task context. The parent reads the full mode through
    `references/poteto-execution.md`, then selects P's
    `skills/poteto-mode/playbooks/bug-fix.md` and relevant forensics.
@@ -72,7 +73,9 @@ flowchart TD
 Suppose the fresh reviewer finds a second input that still fails. V2 records
 the finding; the parent amends the plan and re-enters the mode for repair.
 After resolving it, new command evidence and new required reviewers must pass.
-Material new scope needs approval. The final result is `local-complete`.
+Material new scope needs approval. V2 uses `next` throughout, then
+`local-complete` and `handoff`. Outstanding runnable checks or reviews do not
+require another finish prompt. A genuine blocker is recorded with its evidence.
 
 A mismatched Jam/Sentry release is reported. Coolify/DB readers activate only if
 their evidence is relevant and authorized. This prompt does not authorize
@@ -216,7 +219,8 @@ flowchart TD
 - [Source catalog](../skills/deliver-v2/references/routing.md):
   all bundled task skills/principles and Columbus ownership.
 - [Checkpoint CLI](../skills/deliver-v2/references/evidence.md):
-  profile, approval, command receipts, findings, review freshness and endpoints.
+  bootstrap, execution records, next/handoff, approval, command receipts,
+  findings, review freshness and endpoints.
 
 Individual readers remain callable, for example `/jam`, `/sentry`,
 `/coolify-logs` or `/digitalocean-db-readonly`, with a target and bounded question.

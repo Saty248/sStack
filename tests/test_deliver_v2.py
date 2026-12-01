@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import uuid
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,7 +56,7 @@ class DeliverV2Tests(unittest.TestCase):
                                  "--task", "count-fix", "--state-root", str(self.root / "state"), *args],
                                 text=True, capture_output=True)
         self.assertEqual(result.returncode == 0, ok, result.stderr + result.stdout)
-        if result.stdout and args[0] != "path":
+        if result.stdout and args[0] not in {"path", "bootstrap"}:
             return json.loads(result.stdout)
         return result
 
@@ -71,12 +72,24 @@ class DeliverV2Tests(unittest.TestCase):
     def start(self, tier="S0", endpoint="local"):
         self.init(tier, endpoint)
         self.models()
+        self.cp("bootstrap", "--playbook", "feature")
         self.cp("approve", "--user-ref", "fixture-user-plan-approval")
 
+    def work(self, kind):
+        """Synthetic host reports for helper tests, never claims of LLM execution."""
+        run = "fixture-" + uuid.uuid4().hex
+        self.cp("work-start", "--kind", kind, "--run-id", run,
+                "--provider", "fixture", "--model", "fixture-main")
+        self.cp("work", "--kind", kind, "--run-id", run, "--report", str(self.report),
+                "--verdict", "pass", "--source-ref", "fixture-host-" + run)
+
     def checks(self):
+        self.work("implementation")
+        self.work("author-cleanup")
         for key in ("check:verify", "proof:behavior"):
             self.cp("run", "--key", key, "--", sys.executable, "-c",
                     "from pathlib import Path; assert 'count' in Path('app.py').read_text()")
+        self.work("verification")
 
     def begin_review(self, run="fresh-1", role="adversarial", ok=True):
         return self.cp("review-start", "--role", role, "--run-id", run,
@@ -115,6 +128,7 @@ class DeliverV2Tests(unittest.TestCase):
         self.cp("agent-ready", "--role", "investigator", "--provider", "fixture", "--model", "fixture-main", ok=False)
         self.cp("approve", "--user-ref", "plan-only", ok=False)
         self.models()
+        self.cp("bootstrap", "--playbook", "investigation")
         self.cp("agent-ready", "--role", "investigator", "--provider", "fixture", "--model", "fixture-main")
         self.cp("agent-ready", "--role", "implementer", "--provider", "fixture", "--model", "fixture-main", ok=False)
         self.cp("approve", "--user-ref", "actual-approval-fixture")
@@ -179,6 +193,7 @@ class DeliverV2Tests(unittest.TestCase):
             adapter = Path(profile["adapter"])
             adapter.write_text(adapter.read_text() + "\nChanged execution contract.\n")
             self.cp("gate", ok=False)
+            self.cp("bootstrap", "--playbook", "feature")
             self.checks()
             result = self.cp("gate", ok=False)
             self.assertIn("review:adversarial: missing or stale", result["failures"])
@@ -415,6 +430,7 @@ class DeliverV2Tests(unittest.TestCase):
         self.cp("resolve", "--id", "retry-1", "--disposition", "accepted", "--evidence-ref", "self-accept", ok=False)
         self.plan.write_text(self.plan.read_text() + "\n## Amendments\nFix the reported retry guard.\n")
         self.cp("amend", "--within-scope", "--reason", "Retry repair")
+        self.cp("bootstrap", "--playbook", "bug-fix")
         self.source.write_text("count = 2\n")
         self.cp("resolve", "--id", "retry-1", "--disposition", "fixed", "--evidence-ref", "fixture-fix")
         self.cp("gate", ok=False)
@@ -425,10 +441,11 @@ class DeliverV2Tests(unittest.TestCase):
     def test_resume_reasks_models_and_private_state_is_outside_checkout(self):
         self.start()
         self.checks()
-        self.cp("block", "--reason", "Waiting for service")
+        self.cp("block", "--reason", "Waiting for service", "--evidence-ref", "fixture-service-failure")
         self.cp("resume")
         self.cp("gate", ok=False)
         self.models()
+        self.cp("bootstrap", "--playbook", "feature")
         self.assertTrue(self.cp("gate")["passed"])
         path = Path(self.cp("path").stdout.strip())
         self.assertEqual(path.stat().st_mode & 0o777, 0o700)
@@ -462,7 +479,7 @@ class DeliverV2Tests(unittest.TestCase):
         self.checks()
         self.impact()
         self.cp("track-pr", "--url", "https://github.com/example/fixture/pull/7")
-        self.cp("block", "--reason", "Need decision")
+        self.cp("block", "--reason", "Need decision", "--evidence-ref", "fixture-decision")
         self.source.write_text("count = 2\n")
         result = self.cp("complete", "--observation", self.observation(state="CLOSED", head="a" * 40))
         self.assertEqual(result["phase"], "closed")
