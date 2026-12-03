@@ -17,9 +17,8 @@ and aggregation. They do not own the project lifecycle or mandatory review polic
 - Implementation: personal develop, with project tdd and specialist guidance.
   A project implement skill may have a narrower contract (such as issue-based
   work); read it before choosing it instead of develop.
-- Tests: for Columbus, apply the [pre-push verification override](columbus.md#personal-verification-override)
-  instead of invoking project verify. Elsewhere, personal test and project verify
-  own checks; personal check is a fallback without a project procedure.
+- Tests: personal test; project verify owns check selection and pre-commit gates.
+  Personal check is a fallback when the project has no verification procedure.
 - Docs and self-check: personal document as needed; project code-review and
   security-self-check as applicable.
 - Simplification: ponytail-review after author checks and before independent

@@ -19,7 +19,7 @@ Columbus procedures below are bindings throughout that work and at its final gat
 | Plan and design | `.agents/skills/plan/SKILL.md`, `codebase-design`, applicable `spec-create` | Pstack architect/Arena within this same design phase |
 | Implementation | Canonical workflow's Implement step, module rules, `tdd`, `springboot-tdd` | Separate independent workers when useful |
 | Topic guidance | `springboot-patterns`, `springboot-security`, `jpa-patterns`, `database-migrations`, `codeguard`, `sharp-edges` | Pstack types, boundaries and domain principles |
-| Checks | [Personal pre-push override](../../deliver/references/columbus.md#personal-verification-override), actual Git hooks; `build-fix` for actual build failures | [test](../../test/SKILL.md) for focused behavior proof; no duplicate blanket verification |
+| Checks | `verify` owns selection; `springboot-verification` routes to it; `build-fix` for actual build failures | [test](../../test/SKILL.md) for useful behavioral coverage |
 | Author checks | `code-review`, `security-self-check`, project `ponytail-review` | Simplicity principles |
 | Independent review | `engineering-review-policy.md`, canonical adversarial/security agents and their skills; E2E impact; Ponytail/debt/scaling | Swarm for launches; Interrogate as additional challenges |
 | Similar bug families | `variant-analysis`, `fp-check`, `semgrep-rule-creator` for their defined tasks | Proven recurring errors can use pstack correct |

@@ -10,9 +10,6 @@ Columbus completion/publication gate. The same main agent owns all phases, one
 canonical project plan and one V2 checkpoint. Poteto-mode is an execution policy,
 not another manager or a background service. Keep the workflow package outside
 Columbus. Resolve this skill's real path before reading sibling resources.
-Apply the user's [pre-push verification override](../deliver/references/columbus.md#personal-verification-override)
-throughout Columbus work, including workers and project skills. Use the actual
-push hook instead of invoking the repository's manual `verify` skill.
 
 ## Request intent and continuation
 
@@ -100,8 +97,7 @@ All local Maven work, including worker and repair commands, uses the host
 `maven-schedule`. Checkpoint `run` wraps direct `mvn`/`./mvnw`. For a real scheduler
 wrapper, use `--scheduler-wrapper` only for the default timeout exemption;
 explicit `--timeout` still applies. A missing/failed scheduler is a blocker, not
-permission to bypass it or use emergency override. The personal override owns
-Columbus verification routing; other project gates remain applicable.
+permission to bypass it or use emergency override. Project `verify` owns checks.
 
 Use resumable command sessions with an initial yield of 1–10 seconds and one
 short wait per tool call, at most 10 seconds. Return control to the main agent
@@ -119,9 +115,8 @@ handoff means ready for the project gate, not permission to publish.
 
 ## Columbus review and repair gate
 
-Classify the final current scope using the checkout's review policy. Apply the
-pre-push override for checks, then complete author checks and the required
-independent review packet. Defer only hook evidence until the actual checked push.
+Classify the final current scope using the checkout's review policy. Run its
+selected `verify` checks, author checks and required independent review packet.
 At the audited policy, S1+ requires a fresh adversarial reviewer with a separate
 Ponytail/debt/scaling report; S2+ adds a separate fresh security reviewer. Read
 the live policy for current tiers, exemptions, floors and exact report format.
@@ -146,11 +141,8 @@ and request direction. Never weaken checks or manufacture a clean packet.
 
 ## Finish at the requested endpoint
 
-Run checkpoint `next` and satisfy its remaining items using the override's
-endpoint-specific ordering. For PR work, record the checked wrapper as
-`check:pre-push` after every other prerequisite passes; immediately link its PR,
-then run `gate`, the personal finish assessment and `track-pr`. For local work,
-run `gate` on declared local checks and proofs, then record `local-complete`,
+Run checkpoint `next`, satisfy its remaining items, then `gate` and the personal
+finish assessment on current evidence. For local work, record `local-complete`,
 run `handoff` and hand back results. No PR or watch. For a genuine blocker, use
 `block --reason <specific-blocker> --evidence-ref <actual-tool-or-decision-ref>`
 and report the uncompleted items. Merely not having run them is not a blocker.

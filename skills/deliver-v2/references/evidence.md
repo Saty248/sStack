@@ -28,7 +28,7 @@ actual comparison base and the tier/checks from current repository policy.
 ```text
 CP init --plan <plan-file> --base origin/dev --tier S1 \
   --policy-ref <classification-evidence-reference> --thread-ref <current-thread-link> \
-  --endpoint local --check local-checks --proof behavior
+  --endpoint local --check verify --proof behavior
 CP models --catalog <observed-catalog.json> --selection <confirmed-selection.json> \
   --user-ref <actual-model-selection-message-reference>
 CP bootstrap --playbook feature
@@ -148,13 +148,6 @@ the actual checkout. The [execution adapter](poteto-execution.md) describes the
 full-mode handoff and the separate fresh-review briefing.
 
 ## Required evidence
-
-For Columbus, apply the [personal pre-push override](../../deliver/references/columbus.md#personal-verification-override).
-For requested PR work, pass `--check pre-push` explicitly at initialization and
-capture the checked publication wrapper as that command receipt after all
-other prerequisites pass. The default `verify` key is not an instruction to
-invoke the repository's `verify` skill. Local-only endpoints declare their actual
-scoped local checks and proofs, without pushing or inventing hook evidence.
 
 `--check` and `--proof` repeat. The defaults are `verify` and `behavior`. Choose
 keys that describe the actual selected commands. A proof command may run an
@@ -353,15 +346,12 @@ evidence files and no open blocking findings. `local-complete` is terminal and
 cannot track a PR. Its status remains inspectable. Initialize a new checkpoint
 for new work; do not edit JSON to reopen a terminal task.
 
-For requested PR work under the override, record E2E impact separately from
-executed tests. Complete every non-hook prerequisite and the checked PR packet,
-then capture the actual wrapper/hook result. Immediately link the PR in T3
-before the final gate and tracking; do not run a separate manual verification:
+For requested PR work, record E2E impact separately from executed tests, complete
+the local gate, publish through Columbus's checked wrapper, immediately link the
+PR in T3, then track it:
 
 ```text
 CP impact --report <e2e-impact-report> --source-ref <actual-impact-tool-reference>
-PR_BODY_FILE=<checked-body-file> CP run --key check:pre-push --timeout 3600 -- ./scripts/create-pr.sh <branch> <base>
-# Immediately link the PR with the host tool, then:
 CP gate
 CP track-pr --url https://github.com/owner/repo/pull/123
 ```

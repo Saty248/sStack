@@ -9,8 +9,6 @@ Coordinate the task; the host executes tools and resumes PR events. Read project
 instructions first. Project procedures own their checks, review tiers, plan
 format, and publishing gates. This skill supplies the sequencing and checkpoint.
 The global installation lives in sStack, outside the application repo.
-For Columbus, apply the user's [pre-push verification override](references/columbus.md#personal-verification-override)
-throughout this workflow, including workers and project skills.
 Bundled pstack owns agent coordination; read the [pstack adapter](references/pstack.md)
 before delegating, rather than inventing another fan-out or review-panel process.
 
@@ -62,10 +60,10 @@ After approval, record its reference with the helper and enter implementing.
 Use develop and the project's test-first procedure. Reproduce a bug before
 fixing it where possible. Test observable behavior and important failure cases.
 
-Enter validating and run the selected checks under the Columbus override when
-applicable. For Columbus PR work, finish non-hook evidence now and obtain Maven
-verification from the checked wrapper's actual pre-push hook. Record commands
-and actual outcomes; remote PR checks run after publication.
+Enter validating and run the project's selected checks. Repository-required
+checks and coverage gates take precedence over a generic targeted-test shortcut.
+Record commands and actual outcomes. Local validation precedes publication;
+remote PR checks run after publication.
 
 Enter documenting, update the owning docs/contracts when behavior changes, and
 perform author self-checks. Run verification again after any consequential edit.
@@ -106,10 +104,8 @@ self-accept a blocking finding or a risk reserved for the user.
 ## Publish and maintain
 
 Enter publishing. Use the project's create-pr procedure and existing wrapper
-when provided. For Columbus, use the override's wrapper/receipt ordering instead
-of invoking the project's manual `verify` skill. Honor hooks and protected
-branches. Confirm the staged files before a wrapper that stages all changes.
-Keep unrelated work out of the commit.
+when provided. Honor hooks and protected branches. Confirm the staged files
+before a wrapper that stages all changes. Keep unrelated work out of the commit.
 
 Read [T3 PR lifecycle](references/t3.md) before linking, pushing, or waiting.
 Immediately link every created or pushed PR to the current T3 thread. Record
