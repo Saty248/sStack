@@ -371,6 +371,48 @@ or complete ratchet pass. The next authorized clean measurement must inspect
 that test's actual XML and the full current reports before delivery. No Common
 source, test, coverage floor, exclusion or baseline was changed for this repair.
 
+## Process-disappearance containment repair
+
+On 2026-12-05 a clean measurement aborted with worker `ProcessLookupError`,
+verified cleanup and no completed Maven result. The result had no traceback,
+so its original call site cannot be established from that event alone.
+
+A controlled probe on the VPS opened an owned process's `/proc/PID/cgroup`,
+terminated and reaped the process, then read the open descriptor. All three
+attempts raised `ProcessLookupError` with `ESRCH`. The installed containment
+reader handled only `FileNotFoundError` at that read. The narrow fix also
+accepts `ProcessLookupError` there and continues inspecting other containers.
+Permission errors, unrelated I/O errors and live processes outside the build
+slice still fail closed. No general error swallowing or retry loop was added.
+
+The focused regression failed before the edit with the same exception; after
+the edit all four runtime tests passed. The full Python suite ran 170 tests,
+with 163 passes and seven environment-dependent skips, in 165.873 seconds.
+The regression verifies that another live uncontained container is still
+rejected after one process disappears.
+
+With admission paused and the queue drained, the reviewed runtime file was
+backed up and replaced. Only the control service restarted; all three services
+were active afterward, configuration was unchanged and no accepted build was
+interrupted. The installed runtime SHA-256 is
+`17b73827f7ac73004ecd35549e4d5be3f7a2e7267f642819f5b652108886d02d`.
+The previous file and deployment receipt are retained on the VPS under
+`/var/lib/sstack-remote-maven/runtime-proc-race-fix/`.
+
+The live installed-reader probe tolerated an actual kernel `ESRCH` and rejected
+a real live process outside the build slice. All probe processes were reaped.
+The separate scheduler cgroup read remains fail-closed and was not changed or
+identified as the historical worker failure.
+
+Queued smoke `8069ef23afee41ebae659e7546acfe5e` then passed the existing real
+Testcontainers fixture: one test, zero failures, errors or skips, verified
+cleanup and no source changes. Its `dockerRunsInsideRemoteBuild` method's
+JUnit XML and full Maven log matched their result-manifest hashes. The source,
+request, callback and PMTiles-parity toolchain fingerprint were verified.
+This proves ordinary queued Docker execution after deployment; the forced
+kernel-race probe above establishes the specific process-exit handling. A new
+complete coverage measurement remains required for the separate PR delivery.
+
 ## Explicit limits and pending work
 
 - Successful-build automatic resumption is verified. Failure, timeout, and offline

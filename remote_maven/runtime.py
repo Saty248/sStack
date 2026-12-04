@@ -87,7 +87,7 @@ class Runtime:
             pid=data['State']['Pid']
             try:
                 membership=Path(f'/proc/{pid}/cgroup').read_text() if pid else ''
-            except FileNotFoundError:
+            except (FileNotFoundError,ProcessLookupError):
                 continue  # A container can finish between inspect and /proc.
             paths=[line[3:] for line in membership.splitlines() if line.startswith('0::')]
             if pid and (len(paths)!=1 or not paths[0].startswith(group+'/')):
