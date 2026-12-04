@@ -212,14 +212,65 @@ Deliver and DeliverV2 now instruct agents to register each chat's callback
 automatically before its first remote check when T3 Connect is available. Each
 binding belongs to its originating chat; explicit user deferrals remain supported.
 
+## Bounded two-thread reactor trial
+
+The user requested module parallelism inside one queued build. Trial
+`ab633b209c2d46bf882f9668398b44f5` used the same source snapshot, remote toolchain,
+test selection, and environment as serial hook job
+`c157548c52624eb4b54e91dc4080649a`. Only `-T 2` was added to the Maven arguments.
+Queue concurrency stayed at one and the aggregate memory cap did not change.
+
+The selected reactor was common, LAANC, admin-app, user-app, and scheduler-app.
+The source was commit `85a0a97e4884adf88154d17e8d0706c16f8c99bc`, snapshot
+`73a6e76c80fe18b2c349e7e0bead7b47edfb7b2642bd8675a9adf024ad679ef1`.
+Submitted from that Columbus checkout:
+
+```bash
+sstack-maven submit -- -T 2 verify \
+	-pl common,admin-app,user-app,scheduler-app -am \
+	'-Dtest=*Test,!*E2ETest' -DfailIfNoTests=false \
+	-Dsurefire.failIfNoSpecifiedTests=false -B
+```
+
+| Evidence | Observed value |
+| --- | --- |
+| Maven execution | MultiThreadedBuilder, two reactor threads, BUILD SUCCESS |
+| Test counts | 8,237 tests, zero failures/errors, 19 skips; identical to the serial reference |
+| Coverage | Selected modules' JaCoCo checks passed; five report hashes verified |
+| Serial build-slice peak | 20,115,079,168 bytes, approximately 18.7 GiB |
+| Parallel build-slice peak | 22,767,345,664 bytes, approximately 21.2 GiB |
+| Unchanged build-slice limit | 25,244,524,544 bytes, approximately 23.5 GiB |
+| Parallel host minimum MemAvailable | 20,217,544,704 bytes, approximately 18.8 GiB |
+| Cleanup and source changes | Cleanup verified; no source patch required |
+
+The hash-verified Maven log confirms the user module began before the admin
+module finished. It also reports Vaadin plugins without thread-safety declarations.
+Charged filesystem cache is part of the build-slice peak. Host MemAvailable
+includes reclaimable memory, so it is not obtained by subtracting that peak from
+physical RAM.
+
+This is one serial reference and one parallel trial, not a repeated performance
+benchmark. No reproducible speedup or universal plugin thread-safety claim follows.
+The parallel peak left approximately 2.3 GiB below the slice limit. The client
+therefore retains its sequential default; `reactor_threads: 2` remains opt-in.
+Larger and CPU-scaled thread counts are rejected by the supported client.
+
+This selected-reactor trial did not run the full aggregate/frontend coverage
+ratchet or the separate browser suite. The result belongs to the frozen source
+above. A later CI-repair plan amendment changed the current workspace digest;
+this older result does not approve those later changes or establish PR readiness.
+The separate clean full-reactor measurement for that repair is not replaced.
+
 ## Explicit limits and pending work
 
 - Successful-build automatic resumption is verified. Failure, timeout, and offline
   notification retry have unit coverage and server lifecycle tests; their full
   failure/repair T3 wake-up loop was not repeated as a separate live callback test.
-- No PR, production push, or full publication-hook rehearsal was performed.
-  The selected Maven command and stock launcher route were exercised directly.
-  Existing review, coverage, precommit, hook, and PR-watch policy remains in place.
+- Initial setup did not publish a PR or rehearse the full publication hook.
+  Subsequent issue #2366 delivery exercised the checked push hook and opened
+  [PR #2572](https://github.com/SkyTradeLinks/drones_columbus/pull/2572).
+  PR readiness remains a separate current-head CI and review decision.
+  Existing coverage, precommit, hook, and PR-watch policy remains in place.
 - Startup routing covers the inspected shell launcher. `MAVEN_SKIP_RC`, a
   different home, embedded Maven, or direct Java can bypass it; these are
   unsupported invocation paths, not automatic local fallbacks.

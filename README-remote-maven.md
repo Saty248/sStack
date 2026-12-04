@@ -225,8 +225,13 @@ selected tests, coverage, source changes, and cleanup before adopting parallel
 execution for a workload. Keep independent test forks at their existing settings
 during that comparison. Do not increase reactor threads and test forks together.
 
-The full-workload two-thread calibration is pending. This guide does not claim
-a measured speedup or recommend enabling two threads on every new client.
+The selected Columbus reactor passed one two-thread trial with 8,237 tests,
+zero failures or errors, and 19 skips. Its recorded build-slice peak was 21.2 GiB
+under the unchanged 23.5 GiB limit. Cleanup was verified with no source changes.
+See the [trial evidence and limits](docs/remote-maven-validation.md#bounded-two-thread-reactor-trial).
+Keep two threads opt-in. One successful run does not establish a repeatable
+speedup or safety for other workloads, and only about 2.3 GiB remained below the
+slice limit at the recorded peak.
 
 ## Enable automatic T3 continuation
 
