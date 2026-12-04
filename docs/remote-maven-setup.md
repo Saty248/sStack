@@ -134,6 +134,14 @@ Use Git to discover the actual common directory, including for worktrees. The
 registered origin also recognizes other Columbus clones. Use `SSTACK_MAVEN_CONFIG`
 to select another private client configuration.
 
+The optional `reactor_threads` setting is the integer 1 or 2, with 1 as the
+default. Value 2 adds `-T 2` to remote checks without changing queue concurrency
+or local formatting. Explicit fixed counts of 1 or 2 take precedence. Larger,
+CPU-scaled, or duplicate thread options are rejected. Read the
+[module parallelism limits](../README-remote-maven.md#configure-bounded-module-parallelism)
+before opting in. Changing this setting invalidates DeliverV2 evidence bound to
+the prior remote profile.
+
 From the stable sStack checkout, install the user integration:
 
 ```bash

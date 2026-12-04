@@ -13,7 +13,7 @@ import threading
 import uuid
 
 from . import protocol
-from .bridge import classify, effective, project, remote_argv, supported_launcher
+from .bridge import classify, effective, project, reactor_argv, remote_argv, supported_launcher
 from .config import CLIENT_PATH, atomic_json, digest, load
 from .snapshot import capture, git, manifest, source_names
 from .store import TERMINAL
@@ -159,7 +159,7 @@ def run(config,argv,launcher,detach=False):
     args=effective(argv,os.environ)
     if classify(args)!='remote':
         raise ValueError('this invocation is local formatting or diagnostics')
-    args=remote_argv(args,root,Path.cwd())
+    args=reactor_argv(remote_argv(args,root,Path.cwd()),config.get('reactor_threads',1))
     allowed=set(config.get('forward_environment',[]))
     known={'MAVEN_OPTS','JAVA_TOOL_OPTIONS','JDK_JAVA_OPTIONS','TZ'}
     if allowed-known:

@@ -94,6 +94,32 @@ def classify(argv):
     return 'remote'
 
 
+def reactor_argv(argv, threads=1):
+    if type(threads) is not int or threads not in (1, 2):
+        raise ValueError('reactor_threads must be the integer 1 or 2')
+    explicit=[]
+    i=0
+    while i<len(argv):
+        arg=argv[i]
+        if arg in {'-T','--threads'}:
+            i+=1
+            if i==len(argv):
+                raise ValueError('Maven thread count is missing')
+            explicit.append(argv[i])
+        elif arg.startswith('--threads='):
+            explicit.append(arg.split('=',1)[1])
+        elif arg.startswith('-T'):
+            explicit.append(arg[2:])
+        elif arg in VALUE_OPTIONS:
+            i+=1
+        i+=1
+    if len(explicit)>1 or any(value not in {'1','2'} for value in explicit):
+        raise ValueError('remote Maven requires one fixed thread count of 1 or 2; CPU-scaled counts are not supported')
+    if explicit or threads==1:
+        return list(argv)
+    return ['-T','2',*argv]
+
+
 def remote_argv(argv, root, cwd):
     result = list(argv)
     for i, value in enumerate(result):

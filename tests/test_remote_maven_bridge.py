@@ -1,16 +1,71 @@
 import importlib.util
+import contextlib
+import io
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
-from remote_maven.bridge import classify, effective, project, remote_argv, origin
+from remote_maven.bridge import classify, effective, project, reactor_argv, remote_argv, origin
 
 ROOT=Path(__file__).resolve().parents[1]
 
 
 class BridgeTests(unittest.TestCase):
+    def test_parallel_policy_is_in_saved_submission_and_formatting_is_not_submitted(self):
+        from remote_maven.client import run
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)/'repo'; root.mkdir()
+            home=Path(temp)/'account'; home.mkdir()
+            subprocess.run(['git','init','-q',str(root)],check=True)
+            subprocess.run(['git','-C',str(root),'remote','add','origin','https://github.com/SkyTradeLinks/drones_columbus'],check=True)
+            (root/'pom.xml').write_text('<project/>')
+            subprocess.run(['git','-C',str(root),'add','.'],check=True)
+            subprocess.run(['git','-C',str(root),'-c','user.name=Fixture','-c','user.email=fixture@localhost','commit','-qm','fixture'],check=True)
+            config={'repositories':['https://github.com/SkyTradeLinks/drones_columbus'],
+                    'toolchain':'java21','reactor_threads':2}
+            submitted=[]
+            def accept(config,request,upload=None):
+                self.assertTrue(upload.is_file())
+                submitted.append(request['spec'])
+                return {'job':'a'*32,'created':True}
+            previous=Path.cwd()
+            try:
+                os.chdir(root)
+                with mock.patch.dict(os.environ,{'PATH':os.environ['PATH']},clear=True), \
+                     mock.patch('remote_maven.client.Path.home',return_value=home), \
+                     mock.patch('remote_maven.client.call',side_effect=accept), \
+                     contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(run(config,['verify'],None,detach=True),0)
+                    with self.assertRaises(ValueError):
+                        run(config,['spotless:apply'],None,detach=True)
+            finally:
+                os.chdir(previous)
+            self.assertEqual(len(submitted),1)
+            self.assertEqual(submitted[0]['argv'],['mvn','-T','2','verify'])
+            request=home/'.local/state/sstack/remote-maven/submissions'/submitted[0]['request_id']/'request.json'
+            import json
+            self.assertEqual(json.loads(request.read_text())['spec'],submitted[0])
+
+    def test_bounded_reactor_threads_preserve_explicit_requests(self):
+        self.assertEqual(reactor_argv(['verify']),['verify'])
+        self.assertEqual(reactor_argv(['verify'],2),['-T','2','verify'])
+        for flags in (['-T','1'],['-T1'],['--threads','1'],['--threads=1'],
+                      ['-T','2'],['-T2'],['--threads','2'],['--threads=2']):
+            with self.subTest(flags=flags):
+                self.assertEqual(reactor_argv([*flags,'verify'],2),[*flags,'verify'])
+        self.assertEqual(reactor_argv(['-D','-T8','test'],2),['-T','2','-D','-T8','test'])
+        self.assertEqual(reactor_argv(['-Dtitle=-T8','test'],2),['-T','2','-Dtitle=-T8','test'])
+        for flags in (['-T','8'],['-T1C'],['--threads=0.5C'],['-T0'],['-T'],
+                      ['--threads='],['-T2','--threads=1']):
+            with self.subTest(flags=flags),self.assertRaises(ValueError):
+                reactor_argv(flags)
+        for value in (0,3,True,'2',1.5,None):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                reactor_argv(['test'],value)
+
     def test_command_policy_and_environment_arguments(self):
         self.assertEqual(origin('https://private-user:private-value@github.com/SkyTradeLinks/drones_columbus.git'),
                          'https://github.com/skytradelinks/drones_columbus')

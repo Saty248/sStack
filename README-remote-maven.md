@@ -198,6 +198,36 @@ Record each client's source revision, submission key label, successful job ID,
 and cleanup outcome before using it for unattended delivery. A result for an
 older source snapshot cannot approve later changes.
 
+## Configure bounded module parallelism
+
+Queue concurrency and Maven reactor concurrency are separate. Keep one active
+queued job. Maven can run up to two independent modules inside that job with
+`-T 2`; dependent modules still wait for their prerequisites.
+
+The client defaults to sequential Maven execution. After validating the target
+workload, add `"reactor_threads": 2` to the private client configuration to insert
+`-T 2` into remote checks automatically. Set the value to 1 or remove it to
+restore the sequential default. Formatting is local and receives no added flag.
+
+An explicit `-T 1` overrides the configured default for an individual remote
+check. The client accepts explicit fixed counts of 1 or 2. It rejects larger,
+CPU-scaled, and duplicate thread options. Do not use `-T 1C`: the number of CPUs
+does not establish how many test JVMs and containers fit in RAM.
+
+The aggregate VPS memory limit remains in force. The last serial Columbus hook
+verification recorded an 18.7 GiB build-slice peak against a 23.5 GiB hard limit.
+That peak includes charged filesystem cache and is not Java heap usage alone.
+It does not forecast the peak of a parallel workload.
+
+Columbus's Vaadin 24.4.9 frontend goals declare `threadSafe=false`. A passing
+parallel run does not establish general plugin thread safety. Compare the actual
+selected tests, coverage, source changes, and cleanup before adopting parallel
+execution for a workload. Keep independent test forks at their existing settings
+during that comparison. Do not increase reactor threads and test forks together.
+
+The full-workload two-thread calibration is pending. This guide does not claim
+a measured speedup or recommend enabling two threads on every new client.
+
 ## Enable automatic T3 continuation
 
 Remote builds work without T3 callbacks. To resume a chat automatically after a

@@ -219,6 +219,7 @@ def identity(project, state):
             value['remote_profile_sha256'] = sha(packed({
                 'target': {k: config['ssh'].get(k) for k in ('host', 'user', 'port')},
                 'toolchain': config['toolchain'], 'maven_version': config.get('maven_version'),
+                'reactor_threads': config.get('reactor_threads', 1),
                 'environment': {k: os.environ.get(k) for k in config.get('forward_environment', [])}}))
     return sha(packed(value))
 
