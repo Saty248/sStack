@@ -1,6 +1,6 @@
 # Remote Maven deployment validation
 
-Date: 2026-12-04. Source: sStack implementation following the approved
+Date: 2026-12-04. Installed runtime source: `e397f5b153092d3812df6428d44d632fd68a520b`, following the approved
 [plan](remote-maven-implementation-plan.md). See [setup](remote-maven-setup.md)
 and [operations](remote-maven-operations.md) for commands and recovery.
 
@@ -42,7 +42,7 @@ successful live tests.
 
 | Check | Result |
 | --- | --- |
-| `python3 -m unittest discover -s tests` | 164 tests: 157 passed, 7 skipped; 166.091 seconds |
+| `python3 -m unittest discover -s tests` | 166 tests: 159 passed, 7 skipped; final code run 166.622 seconds |
 | `python3 install.py --check` | 45 skill locations valid |
 | `python3 skills/deliver/scripts/pstack.py --check` | 554 vendored files verified; upstream files unchanged |
 | `git diff --check` | Passed |
@@ -67,12 +67,16 @@ execution with an owned workspace reported verified cleanup.
 | Another task during contention | `b8be7f20b1034466b8065454c60a46de` | Passed in queue order |
 | Older waiting revision | `b54e76e0fcf6496a9bb572812013a53a` | Superseded; never ran |
 | Replacement revision | `63d56d27b54c4cbda42a6f29826a2a4a` | Passed after earlier eligible work |
-| Restart during execution | `f9a95075e91541e389f7e772b7cb5bab` | Interrupted, with cleanup verified; no automatic retry |
+| Queue-service restart during execution | `f9a95075e91541e389f7e772b7cb5bab` | Interrupted, with cleanup verified; no automatic retry |
 | Waiting job after restart | `a27c33ce539747ce92b891ee69992a60` | Preserved and passed |
 | Two-second active limit | `26f1ef6843294d8c9bcb0e2188552392` | Explicit runtime timeout and cleanup |
 | Two-second queue limit | `374eb85db14742bdbcea056eff4ffc9b` | Explicit queue timeout and cleanup |
 | Test modifies tracked source | `a6d99a01f86e4467b39ca659fbc63ad7` | Maven exit 0, but `source_changes_required`; patch returned |
 | Confined memory pressure | Disposable 64 MiB child unit, 128 MiB allocation | Child OOM killed; all three control/runtime services remained active |
+| Bare `mvn` global routing | `a876b7c097e444bd8ac5ba78bff4c23b` | Passed after the earlier long build finished |
+| DeliverV2 checkpoint transport | `4e449d05ff3143dfa1b16f392bfc7757` | Real Testcontainers test, Git-root assertion, ignored generated file, cleanup, and remote receipt all passed |
+| Full-result reconnect | `7f7d89c2652741f7a3b8589b491e6302` | Observer exit 0; source and complete log hashes verified; exactly one Maven execution |
+| Disconnect during a large download | Same completed job | Server closed the connection without a traceback; services and result remained available |
 
 The contention trace observed at most one active job. Submission processes
 exited after acceptance and later observers retrieved the same durable results.
@@ -96,17 +100,66 @@ The representative command was the current Java pre-push verification command:
   -Dsurefire.failIfNoSpecifiedTests=false -B -ntp
 ```
 
+Final job `7f7d89c2652741f7a3b8589b491e6302` **passed**. Every reactor module and
+its coverage checks succeeded. No source changes were returned, and cleanup was
+verified.
+
+| Final measurement | Value |
+| --- | --- |
+| Reactor | Parent, common, LAANC, admin, user, and scheduler: all successful |
+| Maven execution time | 49m03s |
+| JUnit reports | 8,201 tests; zero failures; zero errors; 19 skips |
+| Combined build-slice peak | 12,395,040,768 bytes, approximately 11.5 GiB |
+| Combined hard limit | 25,244,524,544 bytes, approximately 23.5 GiB |
+| Retained result artifacts | 1,386 hashed artifacts, including reports and the complete Maven log |
+| Source changes | None |
+| Cleanup | Verified |
+
+The final observer initially exceeded its thirty-second deadline while receiving
+the 14,773,369-byte log. The remote result remained passed. Streamed transfers
+now have their own configurable three-minute deadline; control requests keep
+their thirty-second deadline. A slow-transfer regression test proves both cases.
+Disconnected readers close cleanly without server tracebacks, and completed
+telemetry is not labelled stale while a log is downloaded.
+
+The updated observer reconnected through DeliverV2's command transport and
+returned zero. It verified the full log hash and the original source snapshot
+before and after observation. The queue's event history records one execution
+of Maven for this job. This was recovery of an accepted job, not another test run
+or a cache that bypasses a required invocation.
+
+Final host checks found all three services active and enabled, ordinary admission
+open, the queue idle, no remaining test containers, and no registered callbacks.
+All 25 installed runtime source hashes matched the checkout. Earlier failed
+attempts are retained below as infrastructure repair evidence.
+
 The first attempt, `5f0e20fbbcde4ea893418ca70da6044a`, ran 3,483 common tests
 with zero failures, one error, and four skips. The error identified a missing
 native Java font dependency in the Excel-export test. Installing `libharfbuzz0b`,
 `libfontconfig1`, and DejaVu fonts fixed that infrastructure error. A targeted
 `SecurityAuditServiceTest` rerun passed without changing application source.
 
-The full rerun is job `a856de57a0594924b1b4b620323bf92d`; its final outcome and
-resource measurements will be recorded after it finishes. Earlier validation
-receipts read the slice's lifetime peak and are conservative upper bounds,
-rather than per-attempt peak measurements. The final worker retains the reset
-peak descriptor for accurate subsequent attempts.
+The second attempt, `a856de57a0594924b1b4b620323bf92d`, ran for 50m45s.
+Common, LAANC, and admin passed. User-app reported four errors because its
+security fixture checks locate the checkout root by finding `.git`. Without
+that marker, they reached `/` and rejected valid temporary fixtures as being
+inside the repository. Scheduler-app was consequently skipped.
+
+The worker now initializes fresh Git metadata without copying history, remotes,
+hooks, credentials, or commit objects. The affected 17 test methods passed in
+fresh remote job `3814f4b70bda4fc2942b3b99189b1277` in 3m14s of Maven execution.
+The source archive and Columbus code were unchanged.
+
+The second attempt also hit the old collector's size guard on ignored generated
+files, so its structured result is an infrastructure failure and is not a passing
+receipt. Its Maven failure remains visible in the retained log. Both defects
+are fixed in the installed worker. Auditing that completed workspace with the
+corrected collector found zero actual source changes.
+
+Earlier validation receipts read the slice's lifetime peak and are conservative
+upper bounds, rather than per-attempt measurements. The final worker retains
+the reset peak descriptor. Its live checkpoint job recorded a peak of
+3,123,519,488 bytes against the 25,244,524,544-byte limit.
 
 The stock wrapper also ran a disposable Testcontainers 1.19.3 test through the
 global bridge, matching Columbus's older client. The isolated Docker endpoint

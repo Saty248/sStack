@@ -1,8 +1,9 @@
 # Remote Maven execution implementation plan
 
 Status: implementation deployed on `159.195.4.223` and user-level routing installed.
-Live recovery and resource-containment tests passed. Representative Columbus
-verification is being recorded in the [deployment validation report](remote-maven-validation.md).
+Live recovery and resource-containment tests passed. Full Columbus verification
+passed with 8,201 tests, zero failures or errors, and 19 skips. Results are
+recorded in the [deployment validation report](remote-maven-validation.md).
 Automatic T3 continuation is explicitly deferred at the user's request; no live
 callback round trip has passed or is advertised as active.
 
@@ -511,11 +512,11 @@ Deployment evidence and qualifications are recorded in the [validation report](r
 - [x] Phase 3: Implement immutable snapshots and source-change patches.
 - [x] Phase 4: Implement authenticated SSH submission and reconnectable observation.
 - [x] Phase 5: Prove the worker, scheduler, and test containers share the intended resource limits.
-- [ ] Phase 6: Prove global routing for both launcher forms and preserve local formatting.
+- [x] Phase 6: Prove global routing for both launcher forms and preserve local formatting.
 - [x] Phase 7: Integrate Deliver and DeliverV2 without weakening verification or hook gates.
 - [ ] Phase 8: Prove automatic continuation in the originating T3 chat.
 - [x] Phase 9: Finish staged installation, diagnostics, upgrade and rollback procedures, and documentation. User-startup install/uninstall tested; full VPS rollback was not performed.
-- [ ] Phase 10: Pass live contention, failure/repair, calibration, and recovery tests.
+- [x] Phase 10: Pass live contention, failure/repair, calibration, and recovery tests. The optional callback round trip remains deferred under Phase 8.
 
 Phase 8 is intentionally deferred. Its notification outbox and retry behavior
 are implemented and unit tested, but T3 returned no webhook URL. The temporary
