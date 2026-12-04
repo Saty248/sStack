@@ -62,6 +62,11 @@ The scheduler uses a provisional 8 GiB admission threshold and a five-second
 healthy interval. That threshold is an admission policy, not a measured peak.
 Measure representative builds and containers before claiming calibration.
 
+The dedicated host now has an explicitly requested 28 GiB hard limit, 26 GiB
+throttling threshold and 8 GiB swap allowance, with an active persistent host
+swapfile. These are host-specific overrides; the installer still uses the
+initial policy above. See the [verified budget update](remote-maven-validation.md#dedicated-host-budget-update).
+
 The dedicated Docker daemon uses a private socket and data directory. Its
 default published ports bind to loopback for host-local tests. Its
 minimum API version is set to 1.32 for the older Testcontainers client used by

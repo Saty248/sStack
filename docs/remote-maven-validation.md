@@ -16,7 +16,10 @@ Repository code executes as `sstack-build`.
 | Physical RAM | 32,870,476 KiB, approximately 31.3 GiB |
 | Toolchain | OpenJDK 21.0.13.1; Maven 3.9.12 with verified upstream SHA-512 |
 | Build concurrency | One durable worker; FIFO queue and scheduler admission |
-| Aggregate memory limit | 25,244,524,544 bytes, approximately 23.5 GiB |
+| Aggregate memory limit | 30,064,771,072 bytes, 28 GiB; updated 2026-12-05 |
+| Memory throttling threshold | 27,917,287,424 bytes, 26 GiB |
+| Build swap allowance | 8,589,934,592 bytes, 8 GiB |
+| Host swap | Dedicated 8 GiB swapfile, active and persistent |
 | Initial deadlines | Six hours waiting; ninety minutes after actual execution starts |
 | Installed package | `/opt/sstack-remote-maven` |
 | Durable state | `/var/lib/sstack-remote-maven` |
@@ -34,6 +37,36 @@ kernel's aggregate memory cap covers Maven, the scheduler, the dedicated
 daemon, and its test containers. The control service remains outside this cap.
 The scheduler's 8 GiB free-memory admission threshold remains a conservative
 starting policy, rather than a claimed measurement of a job's requirements.
+
+## Dedicated host budget update
+
+On 2026-12-05 the user requested a 28 GiB build memory cap and 8 GiB swap
+on this dedicated host. The update waited for the accepted clean coverage
+build to finish, then paused new queue admission and verified that the queue,
+scheduler and dedicated Docker endpoint were idle. No active build was cancelled
+or had its resources changed. Admission resumed after the update.
+
+The effective `sstack-builds.slice` limits were verified through both systemd
+and cgroup v2: `MemoryHigh=26G`, `MemoryMax=28G`, `MemorySwapMax=8G`.
+Persistent property files are under
+`/etc/systemd/system.control/sstack-builds.slice.d/`. The root-owned,
+mode-0600 `/swapfile-sstack` has a size of 8,589,934,592 bytes and one
+`/etc/fstab` entry. The kernel reports 8,589,930,496 usable swap bytes,
+with zero used immediately after activation. A reboot was not performed.
+
+All three runtime/control services remained active. Original fstab and slice
+configuration plus a verification receipt are retained on the build host under
+`/var/lib/sstack-remote-maven/resource-update-28g-8g/`. Queue concurrency remains
+one. This host-specific override does not change installer defaults or increase
+other servers' memory budgets. The earlier measurements below retain their
+original 23.5 GiB cap and no-swap conditions.
+
+A separate three-thread trial was accepted as
+`e8aa24ca67ec49cb8720e4df83404e30` on the same frozen source used for the serial
+and two-thread measurements. Its timing, peak memory, swap use and outcome remain
+pending. It uses an isolated candidate client; the published client still
+accepts only one or two reactor threads. The changed memory and swap budget
+prevents attributing any timing difference solely to thread count.
 
 ## Automated checks
 

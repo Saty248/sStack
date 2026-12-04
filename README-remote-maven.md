@@ -219,6 +219,11 @@ verification recorded an 18.7 GiB build-slice peak against a 23.5 GiB hard limit
 That peak includes charged filesystem cache and is not Java heap usage alone.
 It does not forecast the peak of a parallel workload.
 
+The dedicated build VPS was subsequently updated to a 28 GiB hard limit and
+8 GiB swap, with a 26 GiB throttling threshold. The queue still runs one build
+at a time. See the [verified host update and pending three-thread trial](docs/remote-maven-validation.md#dedicated-host-budget-update).
+The earlier trial numbers below retain their original resource limits.
+
 Columbus's Vaadin 24.4.9 frontend goals declare `threadSafe=false`. A passing
 parallel run does not establish general plugin thread safety. Compare the actual
 selected tests, coverage, source changes, and cleanup before adopting parallel
