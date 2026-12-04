@@ -3,6 +3,8 @@ import json
 import time
 import urllib.request
 
+from . import VERSION
+
 
 def deliver(store):
     now=time.time()
@@ -23,7 +25,8 @@ def deliver(store):
         payload=json.dumps({'job_id':row['job'],'event_id':row['job']+':'+row['state'],
                             'state':row['state'],'snapshot_digest':spec['snapshot']['digest']}).encode()
         try:
-            request=urllib.request.Request(saved['url'],data=payload,headers={'Content-Type':'application/json'},method='POST')
+            request=urllib.request.Request(saved['url'],data=payload,
+                headers={'Content-Type':'application/json','User-Agent':f'sStack-Remote-Maven/{VERSION}'},method='POST')
             with urllib.request.urlopen(request,timeout=10) as response:
                 if not 200<=response.status<300:
                     raise ValueError('callback not accepted')

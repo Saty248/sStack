@@ -29,4 +29,5 @@ class NotificationTests(unittest.TestCase):
                 self.assertEqual(send.call_count,1)
                 request=send.call_args.args[0]
                 self.assertNotIn(b'private-token',request.data)
+                self.assertEqual(request.get_header('User-agent'),'sStack-Remote-Maven/1')
             self.assertIsNone(store.claim())
