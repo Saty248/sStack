@@ -26,6 +26,12 @@ for setup requirements, queue and timeout behavior, and interception limits.
 The separate [host scheduler guide](packaging/README.md) covers installation,
 including the opt-in dynamic-memory estimate and its limitations.
 
+For the proposed dedicated-VPS workflow, read the
+[remote Maven implementation plan](docs/remote-maven-implementation-plan.md).
+It covers global Columbus routing, workspace snapshots, a persistent single-worker
+queue, combined Maven/container limits, automatic T3 continuation, implementation
+phases, and acceptance tests. This is a plan; the remote runner is not installed.
+
 ## Standalone development cleanup
 
 The separate [dev-cleanup utility](dev-cleanup/README.md) provides guarded Docker
