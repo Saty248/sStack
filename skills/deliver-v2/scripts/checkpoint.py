@@ -464,7 +464,9 @@ def scheduler_progress(path):
         if value.get("wait_reason") in WAIT_REASONS:
             result["wait_reason"] = value["wait_reason"]
         if 'observed_at' in result:
-            result['stale'] = time.time() - result['observed_at'] > 30
+            live = result['state'] in {'connecting', 'submitted', 'queued', 'preparing',
+                                      'running', 'cleaning', 'unresponsive'}
+            result['stale'] = live and time.time() - result['observed_at'] > 30
         return result
     except (OSError, ValueError, TypeError):
         return None

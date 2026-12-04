@@ -12,6 +12,15 @@ checkpoint=importlib.util.module_from_spec(spec); spec.loader.exec_module(checkp
 
 
 class RemoteEvidenceTests(unittest.TestCase):
+    def test_completed_job_does_not_become_stale_during_artifact_download(self):
+        with tempfile.TemporaryDirectory() as temp:
+            progress=Path(temp)/'progress.json'
+            for state in ('queued','running','cleaning','passed','failed','queue_timed_out','interrupted'):
+                progress.write_text(json.dumps({'state':state,'observed_at':900}))
+                with mock.patch.object(checkpoint.time,'time',return_value=1000):
+                    value=checkpoint.scheduler_progress(progress)
+                self.assertEqual(value['stale'],state in {'queued','running','cleaning'},state)
+
     def test_modifying_companion_result_invalidates_the_command_artifact(self):
         with tempfile.TemporaryDirectory() as temp:
             log=Path(temp)/'command.log'; log.write_text('actual command output')
