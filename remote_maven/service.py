@@ -146,8 +146,13 @@ def serve(config):
                     raise ValueError('submission account is not authorized')
                 request=protocol.receive(self.rfile)
                 control.handle(str(uid),request,self.rfile,self.wfile)
+            except (BrokenPipeError,ConnectionResetError):
+                pass  # A detached observer never owns the accepted build.
             except (ValueError,KeyError,OSError) as exc:
-                protocol.send(self.wfile,{'error':str(exc)[:500]})
+                try:
+                    protocol.send(self.wfile,{'error':str(exc)[:500]})
+                except OSError:
+                    pass  # The peer can disconnect while an error is sent.
     class Server(socketserver.ThreadingUnixStreamServer):
         daemon_threads=True
         request_queue_size=16

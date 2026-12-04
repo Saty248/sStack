@@ -32,7 +32,8 @@ def call(config, request, upload=None, download=None):
     # The remote command is fixed. Request values travel only over standard input.
     with tempfile.TemporaryFile() as errors:
         proc=subprocess.Popen(ssh(config),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=errors)
-        timer=threading.Timer(config.get('response_timeout',180 if upload else 30),proc.kill)
+        deadline=config.get('transfer_timeout',180) if upload or download else config.get('response_timeout',30)
+        timer=threading.Timer(deadline,proc.kill)
         timer.daemon=True; timer.start()
         try:
             protocol.send(proc.stdin,request)
@@ -62,6 +63,11 @@ def call(config, request, upload=None, download=None):
             raise
         finally:
             timer.cancel()
+            for stream in (proc.stdin,proc.stdout):
+                try:
+                    stream.close()
+                except OSError:
+                    pass
 
 
 def rpc():

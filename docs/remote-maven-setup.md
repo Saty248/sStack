@@ -174,9 +174,11 @@ The client also recognizes these task and observation variables:
 | `SSTACK_MAVEN_RECEIPTS_FILE` | Private companion result-manifest file supplied by the checkpoint. |
 | `SSTACK_MAVEN_WORKER` | Internal worker recursion guard. Do not use it to bypass client routing. |
 
-SSH control responses have a thirty-second client deadline by default. Upload
-responses allow up to three minutes. The optional client `response_timeout`
-setting changes that transport deadline; it does not extend build runtime.
+SSH control responses have a thirty-second client deadline by default. Streamed
+uploads and artifact downloads allow three minutes. Client `response_timeout`
+configures control requests; `transfer_timeout` configures those transfers.
+Neither changes the build runtime limit. A transport failure leaves an accepted
+job intact; reconnect to it instead of submitting Maven again.
 
 Check connectivity and then run a disposable compilation and test before using
 the integration for normal delivery:
