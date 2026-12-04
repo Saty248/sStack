@@ -1,6 +1,10 @@
 # Remote Maven execution implementation plan
 
-Status: proposed implementation. No remote runner, global bridge, VPS service, or T3 callback has been installed by this planning work.
+Status: implementation deployed on `159.195.4.223` and user-level routing installed.
+Live recovery and resource-containment tests passed. Representative Columbus
+verification is being recorded in the [deployment validation report](remote-maven-validation.md).
+Automatic T3 continuation is explicitly deferred at the user's request; no live
+callback round trip has passed or is advertised as active.
 
 Created: 2026-12-02. Updated: 2026-12-04.
 
@@ -40,7 +44,7 @@ These decisions came from the design interview.
 | VPS restart | Waiting jobs survive. An interrupted active job requires an explicit retry after cleanup. |
 | Columbus changes | None. Use sStack and external configuration. |
 | Execution scope | Maven compile, test, verify, and focused test checks run remotely. Source-editing formatting stays local. Non-Maven checks retain existing behavior. |
-| Agent continuation | Completion, failure, and timeout wake the originating T3 chat through a tested callback. |
+| Agent continuation | Completion, failure, and timeout can wake the originating T3 chat through a tested callback. Activation was explicitly deferred during implementation; observe accepted jobs by their job IDs meanwhile. |
 | Source changes produced by tests | Return a patch. The agent reviews and applies it deliberately, then obtains fresh verification. |
 | Queue timeout | Six hours, configurable. |
 | Active build timeout | Ninety minutes, configurable and subject to calibration. Queue time is separate. |
@@ -55,7 +59,7 @@ The original investigation inspected sStack commit `5b4ecdee77bec17bbebe8f2fa825
 
 That newer commit retired the temporary pre-push-only verification override. Columbus's current `verify` skill owns check selection and precommit verification. The original Git hooks remain required. Remote execution changes where those commands run; it does not remove a required verification phase or introduce a passing-result cache.
 
-The Columbus remote reference inspected is `SkyTradeLinks/drones_columbus` commit `03ef81cd38e4d8103c47d01d247e890b3e4e5db6` on `dev`. The local Columbus checkout was substantially behind that reference. Refresh the read-only source evidence before implementation. Do not pull or edit the user's Columbus checkout as an incidental setup step.
+The initial Columbus reference inspected was `03ef81cd38e4d8103c47d01d247e890b3e4e5db6` on `dev`. Implementation refreshed this to `192cbb60b0e6f916abb45d1d608466c4787e694c`. The user's Columbus checkout remained untouched. Live verification uses a disposable source export of the refreshed reference, outside that checkout.
 
 | Existing component | Verified behavior | Implication |
 | --- | --- | --- |
@@ -499,19 +503,23 @@ Do not silently substitute a different model when live agent testing needs user-
 
 ### 13.1 Implementation checklist
 
-These items are not complete. Check them only after each phase's proof is recorded.
+Deployment evidence and qualifications are recorded in the [validation report](remote-maven-validation.md).
 
-- [ ] Phase 0: Refresh repository and VPS evidence, including current verification policy.
-- [ ] Phase 1: Define versioned configuration, invocation, snapshot, and result contracts.
-- [ ] Phase 2: Implement the persistent queue and recovery transitions.
-- [ ] Phase 3: Implement immutable snapshots and source-change patches.
-- [ ] Phase 4: Implement authenticated SSH submission and reconnectable observation.
-- [ ] Phase 5: Prove the worker, scheduler, and test containers share the intended resource limits.
+- [x] Phase 0: Refresh repository and VPS evidence, including current verification policy.
+- [x] Phase 1: Define versioned configuration, invocation, snapshot, and result contracts.
+- [x] Phase 2: Implement the persistent queue and recovery transitions.
+- [x] Phase 3: Implement immutable snapshots and source-change patches.
+- [x] Phase 4: Implement authenticated SSH submission and reconnectable observation.
+- [x] Phase 5: Prove the worker, scheduler, and test containers share the intended resource limits.
 - [ ] Phase 6: Prove global routing for both launcher forms and preserve local formatting.
-- [ ] Phase 7: Integrate Deliver and DeliverV2 without weakening verification or hook gates.
+- [x] Phase 7: Integrate Deliver and DeliverV2 without weakening verification or hook gates.
 - [ ] Phase 8: Prove automatic continuation in the originating T3 chat.
-- [ ] Phase 9: Finish staged installation, diagnostics, upgrades, documentation, and rollback.
+- [x] Phase 9: Finish staged installation, diagnostics, upgrade and rollback procedures, and documentation. User-startup install/uninstall tested; full VPS rollback was not performed.
 - [ ] Phase 10: Pass live contention, failure/repair, calibration, and recovery tests.
+
+Phase 8 is intentionally deferred. Its notification outbox and retry behavior
+are implemented and unit tested, but T3 returned no webhook URL. The temporary
+webhook task is disabled and no callback is registered on the VPS.
 
 ## 14. Test and acceptance matrix
 
@@ -575,7 +583,9 @@ Run staged installer tests in temporary directories before touching either machi
 
 ## 15. Examples
 
-The CLI names below describe the proposed interface. They are not commands available in the current checkout.
+The CLI is implemented. The callback arrows describe behavior after optional
+callback activation; today the synchronous observer or an explicit `wait`
+retrieves the same durable results.
 
 ### 15.1 A focused fix before committing
 

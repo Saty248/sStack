@@ -93,7 +93,14 @@ approval alone does not expand that endpoint. Preserve module/protected-edit
 requirements, including exact-diff approval when applicable. Material changes
 return to approval; in-scope changes require a dated plan amendment before code.
 
-All local Maven work, including worker and repair commands, uses the host
+For a configured Columbus remote profile, follow the
+[remote Maven procedure](../deliver/references/remote-maven.md). Checkpoint `run`
+routes direct Maven checks to the VPS and records remote result manifests.
+The global startup bridge also covers explicit `./mvnw` calls inside hooks and
+workers. Source formatting stays local. Check callback registration for this
+thread; honor an explicit user deferral and report automatic continuation pending.
+
+Without a registered remote profile, local Maven work uses the host
 `maven-schedule`. Checkpoint `run` wraps direct `mvn`/`./mvnw`. For a real scheduler
 wrapper, use `--scheduler-wrapper` only for the default timeout exemption;
 explicit `--timeout` still applies. A missing/failed scheduler is a blocker, not

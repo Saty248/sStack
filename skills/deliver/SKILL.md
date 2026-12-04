@@ -60,6 +60,11 @@ After approval, record its reference with the helper and enter implementing.
 Use develop and the project's test-first procedure. Reproduce a bug before
 fixing it where possible. Test observable behavior and important failure cases.
 
+For a configured Columbus remote Maven profile, follow the
+[remote execution procedure](references/remote-maven.md) automatically. Preserve
+current project check selection and hooks. Remote failures block the check;
+source formatting stays local. Keep job IDs and reconnect to accepted work.
+
 Enter validating and run the project's selected checks. Repository-required
 checks and coverage gates take precedence over a generic targeted-test shortcut.
 Record commands and actual outcomes. Local validation precedes publication;

@@ -67,6 +67,19 @@ restricted PostgreSQL user with verified TLS. The Python helper uses the standar
 library; no Python DB driver or infrastructure API token is required. `psql` is
 a task prerequisite, not an installer-managed system package.
 
+## Remote Maven runner
+
+`remote_maven/` and `packaging/remote-maven/` are sStack-owned code. They use the
+Python standard library, SQLite, Git, and OpenSSH. The Linux build host also
+requires Python 3.12+, systemd with cgroup v2, Docker, JDK 21, and Maven 3.9.12.
+The existing host scheduler provides ordinary execution admission and containment.
+
+The global skill installer only validates source dependencies. Separate client
+and server installers configure the external Maven startup bridge and VPS units.
+Automatic T3 continuation additionally requires an authenticated, reachable
+webhook task. It remains pending when the host returns no callback URL or the
+user explicitly defers it. See [remote setup](docs/remote-maven-setup.md).
+
 ## Ponytail review
 
 `skills/ponytail-review` is from DietrichGebert/ponytail at commit

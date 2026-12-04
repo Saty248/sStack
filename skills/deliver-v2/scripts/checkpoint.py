@@ -20,6 +20,7 @@ import time
 import uuid
 
 SKILLS = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SKILLS.parent))
 V2 = SKILLS / "deliver-v2"
 PSTACK = SKILLS / "deliver/vendor/pstack"
 MANIFEST = PSTACK.parent / "pstack-source.json"
@@ -48,7 +49,9 @@ EXECUTION_ROLES = {
 PROGRESS_INTERVAL = 5
 PROGRESS_FILE_ENV = "MAVEN_SCHEDULER_PROGRESS_FILE"
 PROGRESS_STATES = {"connecting", "submitted", "queued", "running", "finished",
-                   "failed", "cancelled", "timed_out", "unresponsive"}
+                   "failed", "cancelled", "timed_out", "unresponsive", "preparing",
+                   "cleaning", "passed", "source_changes_required", "superseded",
+                   "queue_timed_out", "runtime_timed_out", "interrupted", "cleanup_blocked"}
 WAIT_REASONS = {"another_build", "healthy_interval", "cleanup", "measurement_unavailable", "resources"}
 
 
@@ -71,7 +74,11 @@ def read_json(path):
 def execution_policy():
     paths = [V2 / "SKILL.md", Path(__file__).resolve(), COMMON, *sorted((V2 / "references").glob("*.md")),
              PSTACK / "skills/poteto-mode/SKILL.md", PSTACK / "skills/poteto-mode/worker.md", MANIFEST]
-    return sha(packed({str(path.relative_to(SKILLS)): sha(path.read_bytes()) for path in paths}))
+    paths += [SKILLS / 'deliver/references/remote-maven.md']
+    policy = {str(path.relative_to(SKILLS)): sha(path.read_bytes()) for path in paths}
+    policy.update({'../remote_maven/' + path.name: sha(path.read_bytes())
+                   for path in sorted((SKILLS.parent / 'remote_maven').glob('*.py'))})
+    return sha(packed(policy))
 
 
 def runtime_profile(project, state):
@@ -203,6 +210,16 @@ def identity(project, state):
                  revision=state["revision"], epoch=state["epoch"],
                  models_sha256=sha(packed(state.get("models", {}).get("selection"))),
                  execution_policy_sha256=execution_policy())
+    from remote_maven.config import CLIENT_PATH, load
+    from remote_maven.bridge import project as registered
+    configuration = Path(os.environ.get('SSTACK_MAVEN_CONFIG', CLIENT_PATH))
+    if configuration.exists():
+        config = load(configuration)
+        if registered(config, project):
+            value['remote_profile_sha256'] = sha(packed({
+                'target': {k: config['ssh'].get(k) for k in ('host', 'user', 'port')},
+                'toolchain': config['toolchain'], 'maven_version': config.get('maven_version'),
+                'environment': {k: os.environ.get(k) for k in config.get('forward_environment', [])}}))
     return sha(packed(value))
 
 
@@ -319,7 +336,10 @@ def required_keys(state):
 
 def artifact_ok(receipt):
     try:
-        return sha(Path(receipt["artifact"]).read_bytes()) == receipt["artifact_sha256"]
+        valid = sha(Path(receipt["artifact"]).read_bytes()) == receipt["artifact_sha256"]
+        if receipt.get('remote_artifact'):
+            valid = valid and sha(Path(receipt['remote_artifact']).read_bytes()) == receipt['remote_artifact_sha256']
+        return valid
     except OSError:
         return False
 
@@ -443,6 +463,8 @@ def scheduler_progress(path):
             result["request_id"] = request_id
         if value.get("wait_reason") in WAIT_REASONS:
             result["wait_reason"] = value["wait_reason"]
+        if 'observed_at' in result:
+            result['stale'] = time.time() - result['observed_at'] > 30
         return result
     except (OSError, ValueError, TypeError):
         return None
@@ -457,13 +479,17 @@ def active_command(directory):
         return None
 
 
-def execute_command(command, project, directory, log, timeout, key, scheduled):
+def execute_command(command, project, directory, log, timeout, key, scheduled, task=None):
     started = time.monotonic()
     progress_path = log.with_suffix(".progress.json")
     active_path = directory / "active-command.json"
     env = dict(os.environ)
     # Each command owns its telemetry file; never reuse a caller's progress target.
     env.pop(PROGRESS_FILE_ENV, None)
+    env['SSTACK_MAVEN_PROGRESS_FILE'] = str(progress_path)
+    env['SSTACK_MAVEN_RECEIPTS_FILE'] = str(log.with_suffix('.remote.jsonl'))
+    if task:
+        env['SSTACK_MAVEN_TASK'] = sha((str(project) + ':' + task).encode())
     if scheduled:
         env[PROGRESS_FILE_ENV] = str(progress_path)
     process = None
@@ -473,11 +499,13 @@ def execute_command(command, project, directory, log, timeout, key, scheduled):
         elapsed = time.monotonic() - started
         value = {"pid": os.getpid(), "key": key, "elapsed_seconds": elapsed,
                  "heartbeat_at": time.time(), "log": str(log), "scheduled": scheduled}
-        progress = scheduler_progress(progress_path) if scheduled else None
+        progress = scheduler_progress(progress_path)
         message = f"deliver-v2: command active; elapsed={elapsed:.0f}s"
         if progress:
             value["scheduler"] = progress
             message += "; scheduler=" + progress["state"]
+            if progress.get('stale'):
+                message += '; scheduler telemetry stale; inspect the observer connection'
             if "wait_reason" in progress:
                 message += "; wait=" + progress["wait_reason"]
             if "request_id" in progress:
@@ -619,7 +647,7 @@ def operate(args, project, directory):
         command = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
         if not command:
             raise ValueError("Supply the actual command after --")
-        command, scheduled = scheduled_command(command)
+        command, scheduled = scheduled_command(command, project)
         timeout = command_timeout(scheduled or args.scheduler_wrapper, args.timeout)
         binding = identity(project, state)
         log = directory / ("command-" + uuid.uuid4().hex + ".log")
@@ -633,10 +661,24 @@ def operate(args, project, directory):
         # An interrupted check must not leave an older passing receipt current.
         common.atomic_write(path, json.dumps(state, indent=2) + "\n")
         code, timed_out = execute_command(command, project, directory, log, timeout, args.key,
-                                         scheduled or args.scheduler_wrapper)
+                                         scheduled or args.scheduler_wrapper, task=state['task'])
         unchanged = binding == identity(project, state)
         item.update(passed=code == 0 and unchanged, exit_code=code, timed_out=timed_out,
                     content_unchanged=unchanged, at=now(), artifact_sha256=sha(log.read_bytes()))
+        remote_path = log.with_suffix('.remote.jsonl')
+        if remote_path.exists():
+            if remote_path.stat().st_size > 16 * 1024 * 1024:
+                raise ValueError('Remote command receipts exceed the evidence limit')
+            remote = [json.loads(line) for line in remote_path.read_text().splitlines() if line]
+            item['remote_results'] = remote
+            item['remote_artifact'] = str(remote_path)
+            item['remote_artifact_sha256'] = sha(remote_path.read_bytes())
+            item['passed'] = item['passed'] and bool(remote) and all(
+                r.get('state') == 'passed' and (r.get('result') or {}).get('cleanup_verified')
+                for r in remote)
+        elif str(SKILLS.parent / 'remote_maven/entry.py') in command:
+            item['passed'] = False
+            item['remote_error'] = 'remote execution did not produce an authenticated result manifest'
         state["phase"] = "validating"
     elif args.command == "work-start":
         require_approval(state)
@@ -763,10 +805,19 @@ def operate(args, project, directory):
     return packet if packet is not None else state
 
 
-def scheduled_command(command):
+def scheduled_command(command, project=None):
     """Route direct Maven commands through the shared host scheduler."""
     executable = command[0]
     if executable in ('mvn', './mvnw'):
+        if project is not None:
+            from remote_maven.config import CLIENT_PATH, load
+            from remote_maven.bridge import project as registered, classify, effective
+            configuration = Path(os.environ.get('SSTACK_MAVEN_CONFIG', CLIENT_PATH))
+            if configuration.exists() and registered(load(configuration), project):
+                if classify(effective(command[1:], os.environ)) == 'local':
+                    return command, False
+                return [sys.executable, str(SKILLS.parent / 'remote_maven/entry.py'),
+                        'run', '--', *command[1:]], True
         return ['maven-schedule', 'run', '--', *command], True
     if Path(executable).name in ('mvn', 'mvnw'):
         raise ValueError('Use mvn or ./mvnw so the host scheduler can coordinate it')

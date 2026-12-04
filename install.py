@@ -21,6 +21,9 @@ V2_DEPENDENCIES = (
     "deliver-v2/references/poteto-execution.md", "deliver-v2/references/models.md",
     "deliver/vendor/pstack/skills/poteto-mode/playbooks/feature.md",
     "deliver/vendor/pstack/skills/poteto-mode/playbooks/bug-fix.md",
+    "deliver/references/remote-maven.md", "../remote_maven/entry.py",
+    "../remote_maven/client.py", "../remote_maven/config.py", "../remote_maven/bridge.py",
+    "../maven_scheduler/client.py", "../maven_scheduler/protocol.py",
 )
 
 

@@ -17,7 +17,7 @@ The original `/deliver` and its checkpoint format remain available.
 
 ## Local Maven builds in DeliverV2
 
-DeliverV2 coordinates local Maven builds through the separately installed host
+Without a remote profile, DeliverV2 coordinates local Maven builds through the separately installed host
 `maven-schedule` command. Direct Maven commands run through the V2 checkpoint
 are wrapped automatically; workers and project scripts must also opt in. Missing
 scheduler access blocks those builds rather than silently bypassing the queue.
@@ -26,11 +26,17 @@ for setup requirements, queue and timeout behavior, and interception limits.
 The separate [host scheduler guide](packaging/README.md) covers installation,
 including the opt-in dynamic-memory estimate and its limitations.
 
-For the proposed dedicated-VPS workflow, read the
-[remote Maven implementation plan](docs/remote-maven-implementation-plan.md).
-It covers global Columbus routing, workspace snapshots, a persistent single-worker
-queue, combined Maven/container limits, automatic T3 continuation, implementation
-phases, and acceptance tests. This is a plan; the remote runner is not installed.
+For dedicated-VPS execution, follow the separate
+[remote Maven setup](docs/remote-maven-setup.md) and
+[operations guide](docs/remote-maven-operations.md). Registered Columbus checks
+use immutable workspace snapshots and a persistent single-worker queue. The
+global startup bridge covers both Maven and the existing wrapper inside hooks.
+Formatting stays local. Callback activation is separate and requires a working
+T3 webhook URL. The skill installer does not install or activate VPS services.
+The [implementation plan](docs/remote-maven-implementation-plan.md) records the
+requirements, design, implementation phases, and acceptance tests.
+The [deployment validation report](docs/remote-maven-validation.md) records live
+VPS evidence, calibration, and the explicitly deferred T3 callback.
 
 ## Standalone development cleanup
 

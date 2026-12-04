@@ -70,6 +70,15 @@ psql, change Columbus files, create a PR or authorize a deployment.
 
 ## Local Maven scheduling
 
+If a Columbus checkout is registered with sStack's external remote Maven profile,
+its checks use the [remote build queue](docs/remote-maven-setup.md). Direct
+checkpoint commands route to the remote client; the user startup bridge covers
+Maven inside unchanged project wrappers and hooks. Source formatting stays local.
+Remote job manifests attach to command receipts. No local build fallback is used.
+See [operations](docs/remote-maven-operations.md) for reconnect, cancellation,
+source patches, callback registration, and interruption recovery.
+
+The remaining requirements in this section apply to host-local scheduling.
 DeliverV2 uses the host-local `maven-schedule` command for local Maven builds,
 including tests and verification. The scheduler must be installed and configured
 separately on each host; the sStack skill installer does not install it. See the

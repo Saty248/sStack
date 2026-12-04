@@ -8,6 +8,10 @@ Read the checkout's `AGENTS.md` chain and `.ai/workflow/SKILL.md` first, then th
 applicable project skills. The repository's current instructions, not a copy in
 this profile or an old task plan, own the exact commands, thresholds, and gates.
 
+If external user configuration registers this repository for remote Maven,
+apply the [remote execution procedure](remote-maven.md). It changes execution
+location without changing Columbus files, check selection, or publication gates.
+
 | Concern | Project source |
 | --- | --- |
 | Task sequencing and applicable rules | `.ai/workflow/SKILL.md`, `AGENTS.md` |

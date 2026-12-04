@@ -47,7 +47,7 @@ handoff means ready for the project gate; it grants no publication permission.
 | Worker PR-ready/draft/body defaults, Opening a PR and Shipping | Honor the requested endpoint. Columbus create-pr, its wrapper and template own publication. No worker publication, implicit merge, auto-merge, force-push or deployment. |
 | Babysit/Shipping watchers and stack operations | The parent uses T3 PR events and the same repair gate. No upstream watch script or second lifecycle controller. Resolve clear authorized conflicts under project rules without force-push. |
 | Only run-proven findings survive | Keep that criterion inside the selected executable-challenge method. Canonical Columbus policy/security/scaling findings retain their authority. |
-| Direct Maven | Every participating local Maven call uses the configured host scheduler. Preserve required wrapper behavior; missing scheduler blocks that work. |
+| Direct Maven | A registered remote profile uses the [external bridge and remote client](../../deliver/references/remote-maven.md); its scheduler runs on the VPS. Otherwise, participating local calls use the configured host scheduler. Preserve required wrappers. Remote failure never permits local fallback. |
 | Long queue/build waits | Use resumable command sessions, short initial yields and one wait of at most 10 seconds per tool call. Return control between waits, report queue status every 30–60 seconds and handle user steering. Do not detach the command or occupy the parent with one long blocking tool script. |
 | Broad MCP/external-action autonomy | Readers stay within the requested investigation. Comments, issue changes, messages, deploys and administration need corresponding user authorization. |
 

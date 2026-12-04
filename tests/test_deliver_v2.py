@@ -170,6 +170,9 @@ class DeliverV2Tests(unittest.TestCase):
     def copied_checkpoint(self):
         skills = self.root / "copied skills"
         shutil.copytree(ROOT / "skills", skills, ignore=shutil.ignore_patterns("__pycache__"))
+        for package in ('remote_maven', 'maven_scheduler'):
+            shutil.copytree(ROOT / package, self.root / package,
+                            ignore=shutil.ignore_patterns('__pycache__'))
         return skills / "deliver-v2/scripts/checkpoint.py"
 
     def test_profile_rejects_modified_upstream_bundle(self):

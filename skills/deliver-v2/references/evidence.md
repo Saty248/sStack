@@ -174,6 +174,18 @@ CP run --key check:module-tests --timeout 1200 -- <actual-command> <arguments>
 CP run --key proof:original-scenario -- <actual-scenario-command> <arguments>
 ```
 
+For a registered external remote Maven profile, direct Maven checks execute
+through sStack's remote client instead of a scheduler on the T3 machine. The
+actual Maven scheduler runs on the VPS. See the
+[remote procedure](../../deliver/references/remote-maven.md). The client records
+job manifests in a private companion artifact; command receipts retain and hash
+that artifact. Final gates reject a changed artifact or a failed remote outcome.
+The global bridge routes hidden Maven calls in unchanged hooks and wrappers.
+Use `--scheduler-wrapper` for an actual long-running verification/publication
+wrapper so its queue allowance and progress remain visible. This flag does not
+prove that the wrapper selected any Maven checks.
+
+Without that remote profile, the following host-local behavior applies.
 There is no shell interpolation. To use a project script, pass its executable
 and arguments. Direct `mvn` and `./mvnw` commands are executed as
 `maven-schedule run -- <command> <arguments>`; the actual wrapped argv is
