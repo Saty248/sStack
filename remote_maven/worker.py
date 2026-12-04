@@ -45,6 +45,13 @@ class Worker:
         os.chown(directory,0,account.pw_gid)
         shutil.copytree(source,workspace,symlinks=True)
         own_tree(workspace,account.pw_uid,account.pw_gid)
+        # Repository-root discovery must work in the isolated snapshot. Never
+        # copy the caller's Git history, remotes, hooks, or credentials.
+        subprocess.run(['/usr/bin/git','-c','init.templateDir=','init','--quiet',str(workspace)],
+                       env={'PATH':'/usr/bin:/bin','HOME':account.pw_dir,
+                            'GIT_CONFIG_GLOBAL':os.devnull,'GIT_CONFIG_NOSYSTEM':'1'},
+                       user=account.pw_uid,group=account.pw_gid,umask=0o077,
+                       stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True)
         telemetry=Path('/run/sstack-remote-progress')/job
         telemetry.mkdir(mode=0o700,parents=True)
         os.chown(telemetry,account.pw_uid,account.pw_gid)

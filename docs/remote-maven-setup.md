@@ -146,6 +146,12 @@ and `id_ed25519` filenames, `.git-credentials`, `.netrc`, `.pypirc`, `.mavenrc`,
 files. `.env.example` and `.env.template` remain eligible source files. Provision
 build credentials through the VPS toolchain profile instead of source upload.
 
+Each remote workspace gets fresh Git metadata for checkout-root discovery.
+It has no copied history, remotes, hooks, or credentials, and no original commit
+objects. Source provenance comes from the submission manifest and original HEAD
+field. This preserves security checks that distinguish temporary fixtures from
+files inside the checkout.
+
 Local `MAVEN_ARGS` uses the inspected shell launcher's word splitting and
 pathname expansion; quote characters inside that variable remain literal.
 Its effective arguments are preserved. Project `.mvn` files
