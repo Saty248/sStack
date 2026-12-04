@@ -201,8 +201,8 @@ older source snapshot cannot approve later changes.
 ## Configure bounded module parallelism
 
 Queue concurrency and Maven reactor concurrency are separate. Keep one active
-queued job. Maven can run up to two independent modules inside that job with
-`-T 2`; dependent modules still wait for their prerequisites.
+queued job. Maven can run independent modules inside that job with a fixed thread count;
+dependent modules still wait for their prerequisites.
 
 The client defaults to sequential Maven execution. After validating the target
 workload, add `"reactor_threads": 2` to the private client configuration to insert
@@ -210,8 +210,10 @@ workload, add `"reactor_threads": 2` to the private client configuration to inse
 restore the sequential default. Formatting is local and receives no added flag.
 
 An explicit `-T 1` overrides the configured default for an individual remote
-check. The client accepts explicit fixed counts of 1 or 2. It rejects larger,
-CPU-scaled, and duplicate thread options. Do not use `-T 1C`: the number of CPUs
+check. The client accepts explicit fixed counts of 1 or 2. Three threads require the
+explicit opt-in `"reactor_threads": 3`; this adds `-T 3` by default for that client
+and permits an explicit fixed count of 3. Counts above 3, CPU-scaled counts, and
+duplicate thread options are rejected. Do not use `-T 1C`: the number of CPUs
 does not establish how many test JVMs and containers fit in RAM.
 
 The aggregate VPS memory limit remains in force. The last serial Columbus hook
@@ -242,7 +244,8 @@ A subsequent experimental three-thread run passed the same 8,237-test selection
 in 34m22s, with a 22.0 GiB peak under the new 28 GiB cap. Its sampler observed
 no swap use. This single run used an isolated candidate client, a higher RAM
 cap and available swap; it does not establish a repeatable speedup over two
-threads. The published client still supports only one or two. See the
+threads. Three threads are available as an explicit opt-in, while the sequential
+default remains unchanged. See the
 [three-thread evidence and comparison limits](docs/remote-maven-validation.md#three-thread-reactor-trial).
 
 ## Enable automatic T3 continuation

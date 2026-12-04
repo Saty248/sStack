@@ -52,6 +52,12 @@ class BridgeTests(unittest.TestCase):
     def test_bounded_reactor_threads_preserve_explicit_requests(self):
         self.assertEqual(reactor_argv(['verify']),['verify'])
         self.assertEqual(reactor_argv(['verify'],2),['-T','2','verify'])
+        self.assertEqual(reactor_argv(['verify'],3),['-T','3','verify'])
+        for flags in (['-T','3'],['-T3'],['--threads','3'],['--threads=3']):
+            with self.subTest(flags=flags):
+                self.assertEqual(reactor_argv([*flags,'verify'],3),[*flags,'verify'])
+                with self.assertRaises(ValueError):
+                    reactor_argv([*flags,'verify'],2)
         for flags in (['-T','1'],['-T1'],['--threads','1'],['--threads=1'],
                       ['-T','2'],['-T2'],['--threads','2'],['--threads=2']):
             with self.subTest(flags=flags):
@@ -62,7 +68,7 @@ class BridgeTests(unittest.TestCase):
                       ['--threads='],['-T2','--threads=1']):
             with self.subTest(flags=flags),self.assertRaises(ValueError):
                 reactor_argv(flags)
-        for value in (0,3,True,'2',1.5,None):
+        for value in (0,4,True,'2',1.5,None):
             with self.subTest(value=value),self.assertRaises(ValueError):
                 reactor_argv(['test'],value)
 

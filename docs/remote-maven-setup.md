@@ -67,6 +67,58 @@ throttling threshold and 8 GiB swap allowance, with an active persistent host
 swapfile. These are host-specific overrides; the installer still uses the
 initial policy above. See the [verified budget update](remote-maven-validation.md#dedicated-host-budget-update).
 
+### Columbus PMTiles prerequisite
+
+Columbus's archive test requires the PMTiles CLI. An unavailable executable
+skips that test, which can make a clean coverage ratchet fail despite a
+successful Maven exit. Install the same pinned binary as the repository's CI
+before measuring full coverage. These commands are for the documented x86_64
+build host and run as its administrator:
+
+```bash
+pmtiles_stage=$(mktemp -d)
+trap 'rm -f "$pmtiles_stage/pmtiles.tar.gz" "$pmtiles_stage/pmtiles"; rmdir "$pmtiles_stage"' EXIT
+curl --fail --silent --show-error --location --retry 3 \
+  https://github.com/protomaps/go-pmtiles/releases/download/v1.28.0/go-pmtiles_1.28.0_Linux_x86_64.tar.gz \
+  --output "$pmtiles_stage/pmtiles.tar.gz"
+printf '%s  %s\n' '35c33b3881fabf2669f85455bd38e8102d76acd58802d7f310164e2bab1a5e23' "$pmtiles_stage/pmtiles.tar.gz" \
+  | sha256sum --check --strict
+tar -xzf "$pmtiles_stage/pmtiles.tar.gz" -C "$pmtiles_stage" pmtiles
+install -d -m 0755 /opt/sstack-pmtiles/1.28.0/bin
+install -m 0755 "$pmtiles_stage/pmtiles" /opt/sstack-pmtiles/1.28.0/bin/pmtiles
+```
+
+Merge the following fields into the existing `toolchains.java21` object in
+`/etc/sstack/remote-maven.json`, preserving its other settings. The profile
+metadata records the pinned prerequisite in the result's toolchain fingerprint.
+
+```json
+{
+  "path": "/opt/sstack-maven/bin:/opt/sstack-pmtiles/1.28.0/bin:/usr/bin:/bin",
+  "pmtiles": {
+    "version": "1.28.0",
+    "path": "/opt/sstack-pmtiles/1.28.0/bin/pmtiles",
+    "archive_sha256": "35c33b3881fabf2669f85455bd38e8102d76acd58802d7f310164e2bab1a5e23",
+    "binary_sha256": "7d5bbaa5b8545897a5cb71e64ad5113eeeaef72b219c67c6ebb6b77f411d7af8"
+  }
+}
+```
+
+Verify the executable as the actual build user with that exact PATH:
+
+```bash
+runuser -u sstack-build -- env \
+  PATH=/opt/sstack-maven/bin:/opt/sstack-pmtiles/1.28.0/bin:/usr/bin:/bin \
+  pmtiles version
+```
+
+A fresh deployment starts services below. For an existing deployment, use the
+[idle upgrade procedure](remote-maven-operations.md#upgrade-a-deployment),
+back up the private configuration and restart `remote-maven.service` only after
+all accepted builds finish and admission is paused. Preserve that idle gate
+when changing a toolchain. Retain the test's actual XML to verify that it ran
+rather than skipped; a version check alone does not establish archive behavior.
+
 The dedicated Docker daemon uses a private socket and data directory. Its
 default published ports bind to loopback for host-local tests. Its
 minimum API version is set to 1.32 for the older Testcontainers client used by
@@ -139,10 +191,11 @@ Use Git to discover the actual common directory, including for worktrees. The
 registered origin also recognizes other Columbus clones. Use `SSTACK_MAVEN_CONFIG`
 to select another private client configuration.
 
-The optional `reactor_threads` setting is the integer 1 or 2, with 1 as the
-default. Value 2 adds `-T 2` to remote checks without changing queue concurrency
-or local formatting. Explicit fixed counts of 1 or 2 take precedence. Larger,
-CPU-scaled, or duplicate thread options are rejected. Read the
+The optional `reactor_threads` setting is the integer 1, 2 or 3, with 1 as the
+default. Values 2 and 3 add `-T 2` and `-T 3` respectively, without changing
+queue concurrency or local formatting. An explicit fixed count takes precedence;
+three requires the explicit client opt-in of 3. Counts above 3, CPU-scaled counts,
+and duplicate thread options are rejected. Read the
 [module parallelism limits](../README-remote-maven.md#configure-bounded-module-parallelism)
 before opting in. Changing this setting invalidates DeliverV2 evidence bound to
 the prior remote profile.

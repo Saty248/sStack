@@ -63,8 +63,8 @@ original 23.5 GiB cap and no-swap conditions.
 
 The [three-thread trial](#three-thread-reactor-trial) subsequently passed on
 the same frozen source used for the serial and two-thread measurements.
-It used an isolated candidate client; the published client still accepts only
-one or two reactor threads. The changed memory and swap budget prevents
+It used an isolated candidate client; that exact candidate was subsequently
+promoted with three threads available only through explicit client opt-in. The changed memory and swap budget prevents
 attributing any timing difference solely to thread count.
 
 ## Automated checks
@@ -285,7 +285,8 @@ This is one serial reference and one parallel trial, not a repeated performance
 benchmark. No reproducible speedup or universal plugin thread-safety claim follows.
 The parallel peak left approximately 2.3 GiB below the slice limit. The client
 therefore retains its sequential default; `reactor_threads: 2` remains opt-in.
-Larger and CPU-scaled thread counts are rejected by the supported client.
+Counts above two required a later explicit opt-in; CPU-scaled counts remain
+unsupported.
 
 This selected-reactor trial did not run the full aggregate/frontend coverage
 ratchet or the separate browser suite. The result belongs to the frozen source
@@ -302,7 +303,8 @@ trials' source snapshot, head, selected tests and toolchain. The command was
 the two-thread command above with `-T 3`; test forks were unchanged. The
 isolated client candidate suite ran 168 tests: 161 passed and seven opt-in
 cases were skipped.
-The published client's supported limit remains two threads pending promotion.
+The exact tested candidate was promoted afterward. Three threads require
+`reactor_threads=3`; defaults and existing one/two-thread clients are unchanged.
 
 | Single-run observation | Serial | Two threads | Three threads |
 | --- | --- | --- | --- |
@@ -338,6 +340,36 @@ warning remains applicable.
 The selected-reactor result does not establish complete aggregate/frontend
 ratchet or browser coverage, and does not approve newer PR-repair source.
 The normal queue remained at one active job throughout the trial.
+
+## Archive-test prerequisite parity
+
+On 2026-12-05 the clean full-reactor Java measurement revealed that
+`PMTilesWriterTest.convert_producesArchive` was skipped because the test process
+could not run `pmtiles version`. The Common report lost 37 covered lines and
+12 covered branches in that writer relative to CI. The same loss was present
+in the earlier normal-profile run, so it was not introduced by the local
+profile used to avoid an unrelated generated OpenUTM dependency rewrite.
+
+The build host was idle when PMTiles 1.28.0 was installed from the same
+checksum-pinned archive used by Columbus CI. The root-owned executable is
+`/opt/sstack-pmtiles/1.28.0/bin/pmtiles`; its SHA-256 is
+`7d5bbaa5b8545897a5cb71e64ad5113eeeaef72b219c67c6ebb6b77f411d7af8`.
+The Java toolchain PATH now includes that directory and records the version,
+archive hash and binary hash in profile metadata. The updated toolchain
+fingerprint is
+`939a9cd6dce47b10999e678ec7cdfbac6ff96163e1622f4651b69625fce913b8`.
+The executable reported version 1.28.0 as `sstack-build` with the exact job PATH.
+
+Admission was paused for the update and resumed afterward. Only
+`remote-maven.service` restarted to load the new profile; all three services
+were active afterward and no build was interrupted. The original private
+configuration and installation receipt remain on the build host under
+`/var/lib/sstack-remote-maven/pmtiles-ci-parity-1.28.0/`.
+
+The version smoke establishes prerequisite availability, not an archive-test
+or complete ratchet pass. The next authorized clean measurement must inspect
+that test's actual XML and the full current reports before delivery. No Common
+source, test, coverage floor, exclusion or baseline was changed for this repair.
 
 ## Explicit limits and pending work
 
