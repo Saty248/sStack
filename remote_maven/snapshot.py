@@ -6,6 +6,7 @@ from pathlib import Path
 import stat
 import subprocess
 import tarfile
+import tempfile
 
 from .config import child, digest
 
@@ -116,6 +117,25 @@ def extract(archive, target, expected):
         finally: os.close(fd)
 
 
+def ignored_outputs(root, names):
+    if not names:
+        return set()
+    # Use Git's actual ignore rules from the immutable input, without adding
+    # Git metadata to the build workspace or trusting build-generated rules.
+    env={k:v for k,v in os.environ.items() if not k.startswith('GIT_')}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull,GIT_CONFIG_NOSYSTEM='1',GIT_TEMPLATE_DIR='')
+    with tempfile.TemporaryDirectory(prefix='sstack-source-ignore-') as repository:
+        subprocess.run(['git','init','--bare','--quiet',repository],env=env,check=True,
+                       stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+        result=subprocess.run(['git','--git-dir='+repository,'--work-tree='+str(Path(root).resolve()),
+                               '-c','core.excludesFile='+os.devnull,'check-ignore','--no-index','--stdin','-z'],
+                              input=b'\0'.join(os.fsencode(v) for v in names)+b'\0',
+                              cwd=root,env=env,capture_output=True)
+        if result.returncode not in (0,1):
+            raise ValueError('cannot classify generated files against source ignore rules')
+        return {os.fsdecode(v) for v in result.stdout.split(b'\0') if v}
+
+
 def source_patch(before_root, after_root, expected):
     changed = []
     patches = []
@@ -136,20 +156,24 @@ def source_patch(before_root, after_root, expected):
             except UnicodeDecodeError:
                 patches.append('Binary source changed: '+name+'\n')
     known=set(expected['files'])
+    added=[]
     for directory, subdirs, files in os.walk(after_root, followlinks=False):
         subdirs[:] = [v for v in subdirs if v not in {'target','node_modules','.git','.vaadin','.npm','.pnpm-store'}]
         for base in files:
             name=str((Path(directory)/base).relative_to(after_root))
             if name in known or private(name):
                 continue
-            path=child(after_root,name)
-            if path.is_symlink() or not path.is_file():
-                raise ValueError('unsupported generated source')
-            changed.append(name)
-            if path.stat().st_size>16*1024*1024:
-                raise ValueError('generated source too large to review')
-            try:
-                patches.extend(difflib.unified_diff([],path.read_text().splitlines(True),fromfile='/dev/null',tofile='b/'+name))
-            except UnicodeDecodeError:
-                patches.append('New binary source: '+name+'\n')
+            added.append(name)
+    ignored=ignored_outputs(before_root,added)
+    for name in sorted(set(added)-ignored):
+        path=child(after_root,name)
+        if path.is_symlink() or not path.is_file():
+            raise ValueError('unsupported generated source')
+        changed.append(name)
+        if path.stat().st_size>16*1024*1024:
+            raise ValueError('generated source too large to review')
+        try:
+            patches.extend(difflib.unified_diff([],path.read_text().splitlines(True),fromfile='/dev/null',tofile='b/'+name))
+        except UnicodeDecodeError:
+            patches.append('New binary source: '+name+'\n')
     return changed, ''.join(patches)

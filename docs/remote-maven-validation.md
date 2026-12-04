@@ -42,7 +42,7 @@ successful live tests.
 
 | Check | Result |
 | --- | --- |
-| `python3 -m unittest discover -s tests` | 163 tests, all passed, 7 skipped; 168.794 seconds |
+| `python3 -m unittest discover -s tests` | 164 tests: 157 passed, 7 skipped; 166.091 seconds |
 | `python3 install.py --check` | 45 skill locations valid |
 | `python3 skills/deliver/scripts/pstack.py --check` | 554 vendored files verified; upstream files unchanged |
 | `git diff --check` | Passed |
@@ -111,6 +111,13 @@ peak descriptor for accurate subsequent attempts.
 The stock wrapper also ran a disposable Testcontainers 1.19.3 test through the
 global bridge, matching Columbus's older client. The isolated Docker endpoint
 accepts that API version; no Columbus dependency changes were needed.
+
+The real Vaadin build also exposed newly generated, Git-ignored frontend files
+outside `target`. The source-change collector now uses Git's ignore engine
+against the immutable input's rules. It excludes those build outputs while
+retaining checks for every captured input and new, nonignored source. A
+regression test covers ignored output, a tracked ignored baseline, new source,
+and an attempt to hide changes by rewriting `.gitignore` during the build.
 
 Local `./mvnw spotless:apply` changed both Java files in a disposable fixture and
 returned success without submitting a remote job. The initial formatter attempt

@@ -60,3 +60,21 @@ class SnapshotTests(unittest.TestCase):
         changed,patch=source_patch(self.source,target,expected)
         self.assertEqual(changed,['a.java'])
         self.assertIn('-before\n+after',patch)
+
+    def test_ignored_build_outputs_do_not_hide_tracked_or_new_source_changes(self):
+        (self.source/'.gitignore').write_text('generated/\n')
+        (self.source/'generated').mkdir()
+        (self.source/'generated/baseline.txt').write_text('tracked baseline\n')
+        subprocess.run(['git','-C',str(self.source),'add','-f','generated/baseline.txt'],check=True)
+        archive=self.root/'source.tar.gz'; expected=capture(self.source,archive)
+        before=self.root/'immutable'; target=self.root/'after'
+        extract(archive,before,expected); extract(archive,target,expected)
+        (target/'generated/vaadin.ts').write_text('generated output\n')
+        self.assertEqual(source_patch(before,target,expected),([],''))
+        (target/'generated/baseline.txt').write_text('changed baseline\n')
+        (target/'new.java').write_text('new source\n')
+        changed,patch=source_patch(before,target,expected)
+        self.assertEqual(set(changed),{'generated/baseline.txt','new.java'})
+        self.assertIn('changed baseline',patch)
+        (target/'.gitignore').write_text('*\n')
+        self.assertIn('new.java',source_patch(before,target,expected)[0])
