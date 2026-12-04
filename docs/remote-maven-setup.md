@@ -105,6 +105,10 @@ account and not as root.
 
 ## Configure the client
 
+For additional development or T3 servers, follow the
+[multi-server client guide](../README-remote-maven.md). Repeat enrollment for
+each account that runs builds. All clients use the existing VPS queue.
+
 Create `~/.config/sstack/remote-maven.json` with mode 600:
 
 ```json

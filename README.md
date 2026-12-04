@@ -26,7 +26,16 @@ for setup requirements, queue and timeout behavior, and interception limits.
 The separate [host scheduler guide](packaging/README.md) covers installation,
 including the opt-in dynamic-memory estimate and its limitations.
 
-For dedicated-VPS execution, follow the separate
+## Remote Maven builds from multiple servers
+
+Install the client once per Linux account on each development or T3 server.
+All clients send Columbus workspace snapshots, including uncommitted changes,
+to the same build VPS at `159.195.4.223`. Its persistent queue runs one build at
+a time across all connected servers. No Columbus repository changes are needed.
+
+Start with the [multi-server remote Maven guide](README-remote-maven.md) for
+client installation, per-server SSH keys, configuration, validation, and T3
+callbacks. For build-server administration, follow the separate
 [remote Maven setup](docs/remote-maven-setup.md) and
 [operations guide](docs/remote-maven-operations.md). Registered Columbus checks
 use immutable workspace snapshots and a persistent single-worker queue. The
