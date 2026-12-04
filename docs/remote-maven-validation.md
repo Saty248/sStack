@@ -61,12 +61,11 @@ one. This host-specific override does not change installer defaults or increase
 other servers' memory budgets. The earlier measurements below retain their
 original 23.5 GiB cap and no-swap conditions.
 
-A separate three-thread trial was accepted as
-`e8aa24ca67ec49cb8720e4df83404e30` on the same frozen source used for the serial
-and two-thread measurements. Its timing, peak memory, swap use and outcome remain
-pending. It uses an isolated candidate client; the published client still
-accepts only one or two reactor threads. The changed memory and swap budget
-prevents attributing any timing difference solely to thread count.
+The [three-thread trial](#three-thread-reactor-trial) subsequently passed on
+the same frozen source used for the serial and two-thread measurements.
+It used an isolated candidate client; the published client still accepts only
+one or two reactor threads. The changed memory and swap budget prevents
+attributing any timing difference solely to thread count.
 
 ## Automated checks
 
@@ -293,6 +292,52 @@ ratchet or the separate browser suite. The result belongs to the frozen source
 above. A later CI-repair plan amendment changed the current workspace digest;
 this older result does not approve those later changes or establish PR readiness.
 The separate clean full-reactor measurement for that repair is not replaced.
+
+## Three-thread reactor trial
+
+On 2026-12-05 job `e8aa24ca67ec49cb8720e4df83404e30`, request
+`e42deb0430324c52a6d86c87b65b812a`, passed with three fixed Maven reactor
+threads. The submission, actual result and downloaded log match the earlier
+trials' source snapshot, head, selected tests and toolchain. The command was
+the two-thread command above with `-T 3`; test forks were unchanged. The
+isolated client candidate suite ran 168 tests: 161 passed and seven opt-in
+cases were skipped.
+The published client's supported limit remains two threads pending promotion.
+
+| Single-run observation | Serial | Two threads | Three threads |
+| --- | --- | --- | --- |
+| Maven wall clock | 49m07s | 35m29s | 34m22s |
+| Worker aggregate memory peak | 18.7 GiB | 21.2 GiB | 22.0 GiB |
+| Memory hard limit | 23.5 GiB | 23.5 GiB | 28 GiB |
+| Configured swap allowance | None | None | 8 GiB |
+| Tests / failures / errors / skips | 8237 / 0 / 0 / 19 | 8237 / 0 / 0 / 19 | 8237 / 0 / 0 / 19 |
+
+The three-thread run recorded a peak of 23,590,035,456 bytes, leaving about
+6.0 GiB below its new hard limit. Cleanup passed and no source patch was
+returned. Five downloaded module JaCoCo XML reports matched their result
+manifest hashes, and all five normal coverage checks passed.
+
+The read-only sampler recorded 200 samples, beginning about 86 seconds after
+the job entered its running state and ending after completion. It observed
+zero build swap use and no increases in memory-limit, OOM, or swap-failure
+counters during that interval. Cumulative OOM counters already included the
+old deliberate pressure test; those historical totals are not a new failure.
+The worker's per-attempt peak, rather than the sampler's ten-second maximum,
+is the reported RAM peak.
+
+Three threads finished 1m07s earlier than the two-thread trial in these runs.
+This is a combined-configuration comparison: the RAM cap increased and swap
+became available. There was only one run per configuration, with no alternating
+repeats or cache reset. It does not establish a repeatable three-thread speedup
+or justify changing every client's default. The dependency chain still limits
+parallelism: Common took 14m57s and LAANC 4m19s before the independent application
+modules; Admin took 15m04s, User 14m48s and Scheduler 1m47s. Additional threads
+cannot parallelize the prerequisite chain. Vaadin's existing thread-safety
+warning remains applicable.
+
+The selected-reactor result does not establish complete aggregate/frontend
+ratchet or browser coverage, and does not approve newer PR-repair source.
+The normal queue remained at one active job throughout the trial.
 
 ## Explicit limits and pending work
 

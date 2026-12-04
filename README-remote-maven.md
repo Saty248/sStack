@@ -221,7 +221,7 @@ It does not forecast the peak of a parallel workload.
 
 The dedicated build VPS was subsequently updated to a 28 GiB hard limit and
 8 GiB swap, with a 26 GiB throttling threshold. The queue still runs one build
-at a time. See the [verified host update and pending three-thread trial](docs/remote-maven-validation.md#dedicated-host-budget-update).
+at a time. See the [verified host update](docs/remote-maven-validation.md#dedicated-host-budget-update).
 The earlier trial numbers below retain their original resource limits.
 
 Columbus's Vaadin 24.4.9 frontend goals declare `threadSafe=false`. A passing
@@ -237,6 +237,13 @@ See the [trial evidence and limits](docs/remote-maven-validation.md#bounded-two-
 Keep two threads opt-in. One successful run does not establish a repeatable
 speedup or safety for other workloads, and only about 2.3 GiB remained below the
 slice limit at the recorded peak.
+
+A subsequent experimental three-thread run passed the same 8,237-test selection
+in 34m22s, with a 22.0 GiB peak under the new 28 GiB cap. Its sampler observed
+no swap use. This single run used an isolated candidate client, a higher RAM
+cap and available swap; it does not establish a repeatable speedup over two
+threads. The published client still supports only one or two. See the
+[three-thread evidence and comparison limits](docs/remote-maven-validation.md#three-thread-reactor-trial).
 
 ## Enable automatic T3 continuation
 
