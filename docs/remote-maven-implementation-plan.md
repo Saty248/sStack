@@ -4,8 +4,10 @@ Status: implementation deployed on `159.195.4.223` and user-level routing instal
 Live recovery and resource-containment tests passed. Full Columbus verification
 passed with 8,201 tests, zero failures or errors, and 19 skips. Results are
 recorded in the [deployment validation report](remote-maven-validation.md).
-Automatic T3 continuation is explicitly deferred at the user's request; no live
-callback round trip has passed or is advertised as active.
+T3 Connect has now been enabled and the per-chat callback registered. Automatic
+VPS delivery passed after adding an application user-agent accepted by the relay.
+The real round trip is verified: a test finished after the setup turn ended and
+its webhook resumed a new agent run without a manual prompt.
 
 Created: 2026-12-02. Updated: 2026-12-04.
 
@@ -45,7 +47,7 @@ These decisions came from the design interview.
 | VPS restart | Waiting jobs survive. An interrupted active job requires an explicit retry after cleanup. |
 | Columbus changes | None. Use sStack and external configuration. |
 | Execution scope | Maven compile, test, verify, and focused test checks run remotely. Source-editing formatting stays local. Non-Maven checks retain existing behavior. |
-| Agent continuation | Completion, failure, and timeout can wake the originating T3 chat through a tested callback. Activation was explicitly deferred during implementation; observe accepted jobs by their job IDs meanwhile. |
+| Agent continuation | Completion, failure, and timeout wake the originating T3 chat through its registered callback. Successful-build resumption has a verified live round trip; notification delivery never reruns Maven. |
 | Source changes produced by tests | Return a patch. The agent reviews and applies it deliberately, then obtains fresh verification. |
 | Queue timeout | Six hours, configurable. |
 | Active build timeout | Ninety minutes, configurable and subject to calibration. Queue time is separate. |
@@ -514,13 +516,17 @@ Deployment evidence and qualifications are recorded in the [validation report](r
 - [x] Phase 5: Prove the worker, scheduler, and test containers share the intended resource limits.
 - [x] Phase 6: Prove global routing for both launcher forms and preserve local formatting.
 - [x] Phase 7: Integrate Deliver and DeliverV2 without weakening verification or hook gates.
-- [ ] Phase 8: Prove automatic continuation in the originating T3 chat.
+- [x] Phase 8: Prove automatic continuation in the originating T3 chat.
 - [x] Phase 9: Finish staged installation, diagnostics, upgrade and rollback procedures, and documentation. User-startup install/uninstall tested; full VPS rollback was not performed.
-- [x] Phase 10: Pass live contention, failure/repair, calibration, and recovery tests. The optional callback round trip remains deferred under Phase 8.
+- [x] Phase 10: Pass live contention, failure/repair, calibration, and recovery tests, including the Phase 8 callback round trip.
 
-Phase 8 is intentionally deferred. Its notification outbox and retry behavior
-are implemented and unit tested, but T3 returned no webhook URL. The temporary
-webhook task is disabled and no callback is registered on the VPS.
+Phase 8 was initially deferred when T3 returned no webhook URL. After the user
+enabled T3 Connect, a private callback was registered for the originating chat.
+A fresh compile notification was accepted from the automatic dispatcher on its
+first attempt. Final probe `596a1c12641a4cf5a8e158722b7ce8ff` then finished after
+setup run 37 ended and its webhook resumed run 40. The result, saved task/callback
+association, current source, test report, and cleanup were verified in that new
+run. No manual prompt or Maven rerun was needed.
 
 ## 14. Test and acceptance matrix
 
@@ -584,9 +590,9 @@ Run staged installer tests in temporary directories before touching either machi
 
 ## 15. Examples
 
-The CLI is implemented. The callback arrows describe behavior after optional
-callback activation; today the synchronous observer or an explicit `wait`
-retrieves the same durable results.
+The CLI and callback round trip are implemented and verified. The callback arrows
+apply to a chat with its own registered binding; synchronous observation and
+explicit `wait` retrieve the same durable results.
 
 ### 15.1 A focused fix before committing
 

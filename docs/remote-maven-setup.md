@@ -192,12 +192,21 @@ In a registered Columbus checkout, existing commands such as `./mvnw test` and
 locally. Unknown or mixed formatting/build goals stop with an explanation.
 Other repositories retain local Maven behavior.
 
-## Optional T3 completion callback
+## T3 completion callback
 
 T3 Connect remote access and permission to run webhook tasks are required for
 automatic chat resumption. The host agent creates a webhook task bound to the
 originating chat. If creation returns no URL, callback activation is pending.
-The runner still supports remote execution and explicit observation.
+The runner still supports remote execution and explicit observation. Deliver and
+DeliverV2 register each originating chat automatically when those capabilities
+are available, unless the user explicitly defers callbacks. A binding for one
+chat must not be reused by an unrelated chat.
+
+On a remote T3 machine, run `t3 connect link --headless`, approve its sign-in URL
+from your own browser, and restart the T3 background service with
+`t3 service restart`. These commands run on the T3 host, not on the Maven build
+VPS. Settings → Sharing & access shows T3 Connect and the connection's
+**Operate tasks** permission.
 
 Approve the callback URL's HTTPS hostname in the server's `callback_hosts` list.
 Keep the bearer URL in a private file and bind it without putting its contents
@@ -211,6 +220,16 @@ The local thread-to-callback association is stored in the private client config.
 The authenticated server stores the URL privately and retries notification
 delivery independently of Maven execution. The resumed agent must fetch and
 validate the job result, rather than trust the webhook payload.
+
+The task's prompt must include `{{body}}` as untrusted webhook data. Bind it to
+the originating chat, preserve its session, and deduplicate repeated payloads.
+Reuse that binding for subsequent checks in the same chat. The notifier sends
+`User-Agent: sStack-Remote-Maven/1`; the relay rejected the default Python
+user-agent during live setup.
+
+The deployment's real round trip was verified on 2026-12-04: a 90-second
+Testcontainers test completed after setup run 37 ended and its webhook resumed
+run 40 without a manual prompt. See the [validation report](remote-maven-validation.md).
 
 ## Supported boundary
 

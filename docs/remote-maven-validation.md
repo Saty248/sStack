@@ -1,6 +1,6 @@
 # Remote Maven deployment validation
 
-Date: 2026-12-04. Installed runtime source: `e397f5b153092d3812df6428d44d632fd68a520b`, following the approved
+Date: 2026-12-04. Installed runtime source: `b2498ef5a77c5ae83d6c3c87bfc347828fad3834`, following the approved
 [plan](remote-maven-implementation-plan.md). See [setup](remote-maven-setup.md)
 and [operations](remote-maven-operations.md) for commands and recovery.
 
@@ -128,8 +128,10 @@ before and after observation. The queue's event history records one execution
 of Maven for this job. This was recovery of an accepted job, not another test run
 or a cache that bypasses a required invocation.
 
-Final host checks found all three services active and enabled, ordinary admission
-open, the queue idle, no remaining test containers, and no registered callbacks.
+Initial execution host checks found all three services active and enabled,
+ordinary admission open, the queue idle, no remaining test containers, and no
+registered callbacks. The callback was subsequently registered and verified as
+recorded below.
 All 25 installed runtime source hashes matched the checkout. Earlier failed
 attempts are retained below as infrastructure repair evidence.
 
@@ -178,11 +180,43 @@ used this machine's default JDK 25 and hit an existing Google Java Format API
 incompatibility. Selecting the already installed JDK 21 made the unchanged
 formatter pass. No system-wide Java preference was changed.
 
+## Verified T3 callback
+
+After T3 Connect was enabled, the per-chat webhook was registered privately on
+the VPS with `relay.t3.codes` approved as its HTTPS host. The relay rejected the
+default Python user-agent with HTTP 403, so notifier requests now identify as
+`sStack-Remote-Maven/1`. Fresh compile job
+`eae5aa9b5bd64ce7b78dde6c8e0acd64` passed and its automatic notification was
+accepted on its first attempt. The 166-test suite passed again with seven skips.
+
+The final probe, `596a1c12641a4cf5a8e158722b7ce8ff`, ran a Testcontainers test
+with a 90-second wait so it would finish after setup ended:
+
+| Evidence | Observed value |
+| --- | --- |
+| Setup run | Ordinal 37; ended 2026-12-04 11:30:07.280 UTC |
+| Probe completion | 2026-12-04 11:30:18.544 UTC |
+| Webhook-triggered run | Ordinal 40; started 2026-12-04 11:31:02.071 UTC |
+| Test result | One test; zero failures, errors, or skips |
+| Result checks | Saved request, task, callback association, and current source digest matched |
+| Cleanup and source changes | Cleanup verified; no source changes |
+| Additional build or manual prompt | Neither was needed |
+
+The resumed run fetched the authoritative result and hash-verified JUnit report,
+then recorded a redacted `callback-roundtrip.json` proof in the thread's private
+evidence directory. Earlier diagnostic callbacks were recognized as already
+handled and did not approve or rerun the final probe. HTTP acceptance during the
+setup run was not used as proof of resumption.
+
+Deliver and DeliverV2 now instruct agents to register each chat's callback
+automatically before its first remote check when T3 Connect is available. Each
+binding belongs to its originating chat; explicit user deferrals remain supported.
+
 ## Explicit limits and pending work
 
-- Automatic T3 chat resumption is **pending at the user's request**. T3 returned
-  no webhook URL. The temporary task is disabled and no callback is registered.
-  Outbox retry is unit tested; an actual callback round trip remains unverified.
+- Successful-build automatic resumption is verified. Failure, timeout, and offline
+  notification retry have unit coverage and server lifecycle tests; their full
+  failure/repair T3 wake-up loop was not repeated as a separate live callback test.
 - No PR, production push, or full publication-hook rehearsal was performed.
   The selected Maven command and stock launcher route were exercised directly.
   Existing review, coverage, precommit, hook, and PR-watch policy remains in place.

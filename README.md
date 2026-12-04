@@ -36,7 +36,7 @@ T3 webhook URL. The skill installer does not install or activate VPS services.
 The [implementation plan](docs/remote-maven-implementation-plan.md) records the
 requirements, design, implementation phases, and acceptance tests.
 The [deployment validation report](docs/remote-maven-validation.md) records live
-VPS evidence, calibration, and the explicitly deferred T3 callback.
+VPS evidence, calibration, and the verified T3 callback round trip.
 
 ## Standalone development cleanup
 
