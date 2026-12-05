@@ -117,6 +117,7 @@ file already exists, merge the settings and preserve its callback bindings.
 	"repositories": ["https://github.com/SkyTradeLinks/drones_columbus"],
 	"toolchain": "java21",
 	"maven_version": "3.9.12",
+	"reactor_threads": 2,
 	"ssh": {
 		"host": "159.195.4.223",
 		"port": 22,
@@ -204,10 +205,20 @@ Queue concurrency and Maven reactor concurrency are separate. Keep one active
 queued job. Maven can run independent modules inside that job with a fixed thread count;
 dependent modules still wait for their prerequisites.
 
-The client defaults to sequential Maven execution. After validating the target
-workload, add `"reactor_threads": 2` to the private client configuration to insert
-`-T 2` into remote checks automatically. Set the value to 1 or remove it to
-restore the sequential default. Formatting is local and receives no added flag.
+The client defaults to two Maven reactor threads. Remote checks automatically
+receive `-T 2`, including calls from Git hooks and DeliverV2. The configuration
+example pins `"reactor_threads": 2` explicitly; omitting the field also uses two.
+Set `"reactor_threads": 1` for sequential execution. Formatting is local and
+receives no added flag.
+
+Update the sStack checkout on every submitting server with `git pull --ff-only`.
+Existing managed entry points import that checkout, so this default change needs
+no reinstall or build-VPS restart. Clients that omit the setting adopt two
+threads after updating; an existing explicit value of 1 or 3 is preserved.
+To change one of those clients, edit its existing
+`~/.config/sstack/remote-maven.json`, or the file selected by
+`SSTACK_MAVEN_CONFIG`. Preserve its SSH settings and callback bindings. Private
+client configurations stay outside Git.
 
 An explicit `-T 1` overrides the configured default for an individual remote
 check. The client accepts explicit fixed counts of 1 or 2. Three threads require the
@@ -236,9 +247,12 @@ The selected Columbus reactor passed one two-thread trial with 8,237 tests,
 zero failures or errors, and 19 skips. Its recorded build-slice peak was 21.2 GiB
 under the unchanged 23.5 GiB limit. Cleanup was verified with no source changes.
 See the [trial evidence and limits](docs/remote-maven-validation.md#bounded-two-thread-reactor-trial).
-Keep two threads opt-in. One successful run does not establish a repeatable
-speedup or safety for other workloads, and only about 2.3 GiB remained below the
-slice limit at the recorded peak.
+The user subsequently chose two threads as the client default for Columbus.
+One successful trial does not establish a repeatable speedup or general plugin
+thread safety. The earlier peak left about 2.3 GiB below the then-current limit;
+the dedicated VPS now has the separately approved 28 GiB cap. Validate other
+workloads before applying parallel execution, and use `reactor_threads: 1` when
+sequential execution is required.
 
 A subsequent experimental three-thread run passed the same 8,237-test selection
 in 34m22s, with a 22.0 GiB peak under the new 28 GiB cap. Its sampler observed

@@ -283,8 +283,10 @@ physical RAM.
 
 This is one serial reference and one parallel trial, not a repeated performance
 benchmark. No reproducible speedup or universal plugin thread-safety claim follows.
-The parallel peak left approximately 2.3 GiB below the slice limit. The client
-therefore retains its sequential default; `reactor_threads: 2` remains opt-in.
+The parallel peak left approximately 2.3 GiB below the slice limit. At the time
+of this trial the client retained its sequential default and two threads were
+opt-in. The later [two-thread default rollout](#two-thread-default-rollout)
+records the user's adoption request separately from these measurements.
 Counts above two required a later explicit opt-in; CPU-scaled counts remain
 unsupported.
 
@@ -304,7 +306,7 @@ the two-thread command above with `-T 3`; test forks were unchanged. The
 isolated client candidate suite ran 168 tests: 161 passed and seven opt-in
 cases were skipped.
 The exact tested candidate was promoted afterward. Three threads require
-`reactor_threads=3`; defaults and existing one/two-thread clients are unchanged.
+`reactor_threads=3`; that trial did not change the then-current one-thread default.
 
 | Single-run observation | Serial | Two threads | Three threads |
 | --- | --- | --- | --- |
@@ -412,6 +414,39 @@ request, callback and PMTiles-parity toolchain fingerprint were verified.
 This proves ordinary queued Docker execution after deployment; the forced
 kernel-race probe above establishes the specific process-exit handling. A new
 complete coverage measurement remains required for the separate PR delivery.
+
+## Two-thread default rollout
+
+On 2026-12-06 the user requested adoption of two-thread execution. The client
+now inserts `-T 2` when `reactor_threads` is omitted, and both setup examples
+include `"reactor_threads": 2`. This is a default change for submitting clients;
+the build VPS still accepts one queued job at a time. Three threads remain an
+explicit opt-in. An explicit `-T 1` or `reactor_threads: 1` retains sequential
+execution, and local formatting receives no reactor flag.
+
+The client and DeliverV2's remote-profile fingerprint use the same shared
+default. The focused routing and evidence suite passed eight tests, including
+saved submission requests for the implicit default and explicit values 1, 2
+and 3. The default-routing assertions failed against the previous one-thread
+behavior and passed after the change. Existing callback-registration identity
+and unsupported-count checks remain covered.
+
+The complete Python regression suite passed 170 tests with seven
+environment-dependent skips. `python3 install.py --check` verified all 45
+installed skill locations and the 554-file pinned pstack bundle. No upstream
+pstack skill files changed.
+
+The originating server's private client configuration was updated separately
+to pin two threads, with mode 0600 and every other field preserved. Its SSH
+settings and callback bindings were not committed. Other submitting servers
+adopt the new default after updating their sStack checkout when the field is
+absent; explicit values are preserved. See the
+[client rollout instructions](../README-remote-maven.md#configure-bounded-module-parallelism).
+
+This activation reuses the earlier successful two-thread VPS trial. No new
+Maven build or timing measurement was submitted for the default change. Old
+DeliverV2 receipts retain their original policy and profile binding; they are
+not relabelled as results of the new configuration.
 
 ## Explicit limits and pending work
 

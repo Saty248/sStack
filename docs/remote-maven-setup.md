@@ -176,6 +176,7 @@ Create `~/.config/sstack/remote-maven.json` with mode 600:
   "common_dirs": ["/absolute/path/to/drones_columbus/.git"],
   "toolchain": "java21",
   "maven_version": "3.9.12",
+  "reactor_threads": 2,
   "ssh": {
     "host": "159.195.4.223",
     "port": 22,
@@ -191,14 +192,14 @@ Use Git to discover the actual common directory, including for worktrees. The
 registered origin also recognizes other Columbus clones. Use `SSTACK_MAVEN_CONFIG`
 to select another private client configuration.
 
-The optional `reactor_threads` setting is the integer 1, 2 or 3, with 1 as the
+The optional `reactor_threads` setting is the integer 1, 2 or 3, with 2 as the
 default. Values 2 and 3 add `-T 2` and `-T 3` respectively, without changing
 queue concurrency or local formatting. An explicit fixed count takes precedence;
 three requires the explicit client opt-in of 3. Counts above 3, CPU-scaled counts,
 and duplicate thread options are rejected. Read the
 [module parallelism limits](../README-remote-maven.md#configure-bounded-module-parallelism)
-before opting in. Changing this setting invalidates DeliverV2 evidence bound to
-the prior remote profile.
+for rollout and sequential opt-out instructions. Changing this setting
+invalidates DeliverV2 evidence bound to the prior remote profile.
 
 From the stable sStack checkout, install the user integration:
 

@@ -25,7 +25,7 @@ class BridgeTests(unittest.TestCase):
             subprocess.run(['git','-C',str(root),'add','.'],check=True)
             subprocess.run(['git','-C',str(root),'-c','user.name=Fixture','-c','user.email=fixture@localhost','commit','-qm','fixture'],check=True)
             config={'repositories':['https://github.com/SkyTradeLinks/drones_columbus'],
-                    'toolchain':'java21','reactor_threads':2}
+                    'toolchain':'java21'}
             submitted=[]
             def accept(config,request,upload=None):
                 self.assertTrue(upload.is_file())
@@ -38,19 +38,28 @@ class BridgeTests(unittest.TestCase):
                      mock.patch('remote_maven.client.Path.home',return_value=home), \
                      mock.patch('remote_maven.client.call',side_effect=accept), \
                      contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
-                    self.assertEqual(run(config,['verify'],None,detach=True),0)
+                    for threads in (None,1,2,3):
+                        if threads is None:
+                            config.pop('reactor_threads',None)
+                        else:
+                            config['reactor_threads']=threads
+                        self.assertEqual(run(config,['verify'],None,detach=True),0)
                     with self.assertRaises(ValueError):
                         run(config,['spotless:apply'],None,detach=True)
             finally:
                 os.chdir(previous)
-            self.assertEqual(len(submitted),1)
-            self.assertEqual(submitted[0]['argv'],['mvn','-T','2','verify'])
-            request=home/'.local/state/sstack/remote-maven/submissions'/submitted[0]['request_id']/'request.json'
+            self.assertEqual(len(submitted),4)
+            expected=[['mvn','-T','2','verify'],['mvn','verify'],
+                      ['mvn','-T','2','verify'],['mvn','-T','3','verify']]
             import json
-            self.assertEqual(json.loads(request.read_text())['spec'],submitted[0])
+            for spec,argv in zip(submitted,expected):
+                self.assertEqual(spec['argv'],argv)
+                request=home/'.local/state/sstack/remote-maven/submissions'/spec['request_id']/'request.json'
+                self.assertEqual(json.loads(request.read_text())['spec'],spec)
 
     def test_bounded_reactor_threads_preserve_explicit_requests(self):
-        self.assertEqual(reactor_argv(['verify']),['verify'])
+        self.assertEqual(reactor_argv(['verify']),['-T','2','verify'])
+        self.assertEqual(reactor_argv(['verify'],1),['verify'])
         self.assertEqual(reactor_argv(['verify'],2),['-T','2','verify'])
         self.assertEqual(reactor_argv(['verify'],3),['-T','3','verify'])
         for flags in (['-T','3'],['-T3'],['--threads','3'],['--threads=3']):

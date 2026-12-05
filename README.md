@@ -40,7 +40,9 @@ callbacks. For build-server administration, follow the separate
 [operations guide](docs/remote-maven-operations.md). Registered Columbus checks
 use immutable workspace snapshots and a persistent single-worker queue. The
 global startup bridge covers both Maven and the existing wrapper inside hooks.
-Formatting stays local. Callback activation is separate and requires a working
+Remote Maven checks use two reactor threads by default inside each queued job;
+clients can request sequential execution or opt into three threads. Formatting
+stays local. Callback activation is separate and requires a working
 T3 webhook URL. The skill installer does not install or activate VPS services.
 The [implementation plan](docs/remote-maven-implementation-plan.md) records the
 requirements, design, implementation phases, and acceptance tests.

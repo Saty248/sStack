@@ -210,7 +210,7 @@ def identity(project, state):
                  revision=state["revision"], epoch=state["epoch"],
                  models_sha256=sha(packed(state.get("models", {}).get("selection"))),
                  execution_policy_sha256=execution_policy())
-    from remote_maven.config import CLIENT_PATH, load
+    from remote_maven.config import CLIENT_PATH, DEFAULT_REACTOR_THREADS, load
     from remote_maven.bridge import project as registered
     configuration = Path(os.environ.get('SSTACK_MAVEN_CONFIG', CLIENT_PATH))
     if configuration.exists():
@@ -219,7 +219,7 @@ def identity(project, state):
             value['remote_profile_sha256'] = sha(packed({
                 'target': {k: config['ssh'].get(k) for k in ('host', 'user', 'port')},
                 'toolchain': config['toolchain'], 'maven_version': config.get('maven_version'),
-                'reactor_threads': config.get('reactor_threads', 1),
+                'reactor_threads': config.get('reactor_threads', DEFAULT_REACTOR_THREADS),
                 'environment': {k: os.environ.get(k) for k in config.get('forward_environment', [])}}))
     return sha(packed(value))
 

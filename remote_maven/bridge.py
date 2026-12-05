@@ -5,6 +5,7 @@ import re
 import subprocess
 from urllib.parse import urlsplit
 
+from .config import DEFAULT_REACTOR_THREADS
 from .snapshot import git
 
 PHASES = {'clean','validate','compile','test-compile','process-resources',
@@ -94,7 +95,7 @@ def classify(argv):
     return 'remote'
 
 
-def reactor_argv(argv, threads=1):
+def reactor_argv(argv, threads=DEFAULT_REACTOR_THREADS):
     if type(threads) is not int or threads not in (1, 2, 3):
         raise ValueError('reactor_threads must be the integer 1, 2 or 3')
     limit=max(2,threads)

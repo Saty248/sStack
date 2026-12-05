@@ -16,6 +16,7 @@ def snapshot_lock(root):
 
 CLIENT_PATH = Path.home() / '.config/sstack/remote-maven.json'
 SERVER_PATH = Path('/etc/sstack/remote-maven.json')
+DEFAULT_REACTOR_THREADS = 2
 
 
 def digest(value):

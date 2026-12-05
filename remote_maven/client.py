@@ -14,7 +14,7 @@ import uuid
 
 from . import protocol
 from .bridge import classify, effective, project, reactor_argv, remote_argv, supported_launcher
-from .config import CLIENT_PATH, atomic_json, digest, load
+from .config import CLIENT_PATH, DEFAULT_REACTOR_THREADS, atomic_json, digest, load
 from .snapshot import capture, git, manifest, source_names
 from .store import TERMINAL
 from maven_scheduler.client import current_umask
@@ -159,7 +159,7 @@ def run(config,argv,launcher,detach=False):
     args=effective(argv,os.environ)
     if classify(args)!='remote':
         raise ValueError('this invocation is local formatting or diagnostics')
-    args=reactor_argv(remote_argv(args,root,Path.cwd()),config.get('reactor_threads',1))
+    args=reactor_argv(remote_argv(args,root,Path.cwd()),config.get('reactor_threads',DEFAULT_REACTOR_THREADS))
     allowed=set(config.get('forward_environment',[]))
     known={'MAVEN_OPTS','JAVA_TOOL_OPTIONS','JDK_JAVA_OPTIONS','TZ'}
     if allowed-known:
