@@ -42,8 +42,12 @@ use immutable workspace snapshots and a persistent single-worker queue. The
 global startup bridge covers both Maven and the existing wrapper inside hooks.
 Remote Maven checks use two reactor threads by default inside each queued job;
 clients can request sequential execution or opt into three threads. Formatting
-stays local. Callback activation is separate and requires a working
-T3 webhook URL. The skill installer does not install or activate VPS services.
+stays local. Complete unattended setup requires T3 Connect, **Operate tasks**
+permission, a working T3 webhook binding for the originating chat, and a verified
+completion event that resumes that chat. A passing build or `doctor` alone does
+not complete setup. Follow the [required continuation setup and acceptance
+checklist](README-remote-maven.md#required-enable-and-verify-automatic-t3-continuation).
+The skill installer does not install or activate VPS services.
 The [implementation plan](docs/remote-maven-implementation-plan.md) records the
 requirements, design, implementation phases, and acceptance tests.
 The [deployment validation report](docs/remote-maven-validation.md) records live

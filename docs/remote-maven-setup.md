@@ -265,11 +265,13 @@ Other repositories retain local Maven behavior.
 
 ## T3 completion callback
 
-T3 Connect remote access and permission to run webhook tasks are required for
-automatic chat resumption. The host agent creates a webhook task bound to the
-originating chat. If creation returns no URL, callback activation is pending.
-The runner still supports remote execution and explicit observation. Deliver and
-DeliverV2 register each originating chat automatically when those capabilities
+This is a mandatory setup step for the complete unattended Deliver/DeliverV2
+workflow on every T3 host. T3 Connect remote access and permission to run webhook
+tasks are required for automatic chat resumption. The host agent creates a
+webhook task bound to the originating chat. If creation returns no URL, callback activation is pending.
+Do not declare unattended setup complete while activation is pending. SSH
+submission, `doctor`, and a successful build verify remote execution only.
+Deliver and DeliverV2 register each originating chat automatically when those capabilities
 are available, unless the user explicitly defers callbacks. A binding for one
 chat must not be reused by an unrelated chat.
 
@@ -297,6 +299,13 @@ the originating chat, preserve its session, and deduplicate repeated payloads.
 Reuse that binding for subsequent checks in the same chat. The notifier sends
 `User-Agent: sStack-Remote-Maven/1`; the relay rejected the default Python
 user-agent during live setup.
+
+Before completing a new T3 host setup, submit a remote check, end the initiating
+agent run, and verify that completion resumes the originating chat without a
+manual prompt. The resumed agent must retrieve and validate the result and
+cleanup. A missing URL, failed delivery, wrong chat, or explicit callback
+deferral means unattended setup remains incomplete. See the
+[client acceptance checklist](../README-remote-maven.md#required-enable-and-verify-automatic-t3-continuation).
 
 The deployment's real round trip was verified on 2026-12-04: a 90-second
 Testcontainers test completed after setup run 37 ended and its webhook resumed
