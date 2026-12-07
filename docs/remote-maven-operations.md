@@ -102,6 +102,12 @@ explicit infrastructure failures rather than an implicit local fallback.
 
 ## Recover after interruption
 
+For an idle scheduler whose head reports `resources` despite ample host
+`MemAvailable`, check whether retained build cache is exhausting cgroup headroom.
+The optional [guarded cache maintenance](remote-maven-cache-maintenance.md)
+recovers actual headroom without changing caps, bypassing admission or restarting
+the in-memory scheduler. It skips running builds and genuine host-memory pressure.
+
 Queued records survive service restart. The worker reconciles any old active
 attempt with actual scheduler and dedicated Docker resources. It records that
 attempt as interrupted after cleanup, then resumes eligible waiting work.

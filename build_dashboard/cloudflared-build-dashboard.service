@@ -1,0 +1,36 @@
+[Unit]
+Description=Cloudflare tunnel for the sStack build dashboard
+After=network-online.target sstack-build-dashboard.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+LoadCredential=token:/etc/cloudflared/build-dashboard.token
+ExecStart=/usr/local/bin/cloudflared --no-autoupdate tunnel --metrics 127.0.0.1:9187 run --token-file %d/token
+Restart=on-failure
+RestartSec=5
+Environment=GOMEMLIMIT=64MiB GOMAXPROCS=1
+Nice=19
+CPUQuota=20%
+MemoryHigh=96M
+MemoryMax=160M
+MemorySwapMax=0
+TasksMax=64
+IOWeight=10
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -8,13 +8,28 @@ import shutil
 SOURCE=Path(__file__).resolve().parents[2]
 
 
-def install(root,source=SOURCE):
+def install(root,source=SOURCE,*,with_dashboard=False):
     root=Path(root).resolve()
-    unit_names=('sstack-builds.slice','remote-maven-docker.service','maven-scheduler.service','remote-maven.service')
-    targets=[root/'opt/sstack-remote-maven',*(root/'usr/local/bin'/v for v in ('sstack-maven-rpc','maven-schedule')),*(root/'etc/systemd/system'/v for v in unit_names)]
+    cache_units=('sstack-cache-reclaim.service','sstack-cache-reclaim.timer')
+    dashboard_units=('sstack-build-dashboard.service','cloudflared-build-dashboard.service') if with_dashboard else ()
+    unit_names=('sstack-builds.slice','remote-maven-docker.service','maven-scheduler.service','remote-maven.service',*cache_units,*dashboard_units)
+    extra_sources=[source/'maven_scheduler/cache_reclaim.py',*(source/'packaging/remote-maven'/v for v in cache_units)]
+    if with_dashboard:
+        extra_sources.extend(source/'build_dashboard'/v for v in ('server.py','index.html','configure.py',*dashboard_units))
+    for path in extra_sources:
+        if not path.is_file() or path.is_symlink():
+            raise ValueError('missing or symlinked installation source: '+str(path))
+    targets=[root/'opt/sstack-remote-maven',root/'opt/sstack-cache-reclaim',*(root/'usr/local/bin'/v for v in ('sstack-maven-rpc','maven-schedule')),*(root/'etc/systemd/system'/v for v in unit_names)]
+    if with_dashboard:
+        targets.append(root/'opt/sstack-build-dashboard')
     if any(p.exists() or p.is_symlink() for p in targets):
         raise ValueError('an installation target exists; preserve it and use the documented upgrade procedure')
     if root==Path('/'):
+        for path in extra_sources:
+            for current in (path,*path.parents):
+                info=current.lstat()
+                if current.is_symlink() or info.st_uid!=0 or info.st_mode & 0o022:
+                    raise ValueError('host installation requires trusted root-owned component sources')
         for name in ('remote_maven','maven_scheduler'):
             for path in (source/name).rglob('*.py'):
                 for current in (path,*path.parents):
@@ -27,6 +42,12 @@ def install(root,source=SOURCE):
     package.mkdir(parents=True,mode=0o755)
     for name in ('remote_maven','maven_scheduler'):
         shutil.copytree(source/name,package/name,ignore=shutil.ignore_patterns('__pycache__'))
+    cache_package=root/'opt/sstack-cache-reclaim'; cache_package.mkdir(mode=0o755)
+    shutil.copy2(source/'maven_scheduler/cache_reclaim.py',cache_package/'cache_reclaim.py')
+    if with_dashboard:
+        dashboard=root/'opt/sstack-build-dashboard'; dashboard.mkdir(mode=0o755)
+        for name in ('server.py','index.html','configure.py'):
+            shutil.copy2(source/'build_dashboard'/name,dashboard/name)
     scripts={'sstack-maven-rpc':'remote_maven/entry.py rpc','maven-schedule':'maven_scheduler/client_entry.py'}
     (package/'maven_scheduler/client_entry.py').write_text('import sys\nsys.path.insert(0,"/opt/sstack-remote-maven")\nfrom maven_scheduler.client import main\nraise SystemExit(main())\n')
     daemon_entry=package/'daemon_entry.py'
@@ -75,6 +96,7 @@ WantedBy=multi-user.target
         'maven-scheduler.service':'''[Unit]
 Description=sStack contained Maven scheduler
 After=local-fs.target sstack-builds.slice
+Wants=sstack-cache-reclaim.timer
 [Service]
 Type=notify
 Slice=sstack-builds.slice
@@ -104,6 +126,8 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 '''}
+    definitions.update({name:(source/'packaging/remote-maven'/name).read_text() for name in cache_units})
+    definitions.update({name:(source/'build_dashboard'/name).read_text() for name in dashboard_units})
     for name,data in definitions.items():
         destination=units/name
         if destination.exists():
@@ -115,7 +139,8 @@ WantedBy=multi-user.target
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--destdir',type=Path,default=Path('/'))
+    parser.add_argument('--with-dashboard',action='store_true',help='also stage the optional dashboard and tunnel units; credentials and activation remain separate')
     args=parser.parse_args()
     if args.destdir==Path('/') and os.geteuid()!=0:
         parser.error('host installation requires root')
-    install(args.destdir)
+    install(args.destdir,with_dashboard=args.with_dashboard)

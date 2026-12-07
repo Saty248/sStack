@@ -37,6 +37,14 @@ kernel's aggregate memory cap covers Maven, the scheduler, the dedicated
 daemon, and its test containers. The control service remains outside this cap.
 The scheduler's 8 GiB free-memory admission threshold remains a conservative
 starting policy, rather than a claimed measurement of a job's requirements.
+On December 7, an idle cache-accounting stall was resolved with the separately
+installed [guarded cache-maintenance timer](remote-maven-cache-maintenance.md).
+It recovers actual cold-cache headroom without changing this admission rule or
+restarting the in-memory scheduler; the original accepted job then passed and
+the next job started. The updated fresh remote-server installer stages this
+component and starts its timer with the scheduler. Existing deployments use the
+separate guarded add-on procedure; the skill installer does not activate VPS
+services.
 
 ## Dedicated host budget update
 

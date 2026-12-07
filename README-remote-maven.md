@@ -12,6 +12,13 @@ SSH access and a passing build alone do not satisfy this requirement.
 All clients share the VPS's persistent queue. The queue runs one build at a time
 and retains accepted work when a client disconnects. Each submission captures
 the current workspace, including eligible uncommitted files.
+The optional [Build room dashboard](build_dashboard/README.md) displays the
+shared queue and build progress in a browser through Cloudflare Tunnel.
+The dedicated VPS also has [guarded cache maintenance](docs/remote-maven-cache-maintenance.md)
+to recover idle queues blocked by retained file cache without restarting builds.
+Fresh remote-server installations now include it and start its timer with the
+scheduler. The dashboard can be staged with `install_server.py --with-dashboard`;
+each new VPS needs its own private login and Cloudflare connector credentials.
 
 ## Check the prerequisites
 

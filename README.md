@@ -40,6 +40,9 @@ callbacks. For build-server administration, follow the separate
 [operations guide](docs/remote-maven-operations.md). Registered Columbus checks
 use immutable workspace snapshots and a persistent single-worker queue. The
 global startup bridge covers both Maven and the existing wrapper inside hooks.
+The optional [Build room dashboard](build_dashboard/README.md) shows the queue,
+active checks, recent results and per-check durations through an authenticated
+Cloudflare Tunnel, independently of the build services.
 Remote Maven checks use two reactor threads by default inside each queued job;
 clients can request sequential execution or opt into three threads. Formatting
 stays local. Complete unattended setup requires T3 Connect, **Operate tasks**

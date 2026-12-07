@@ -1,0 +1,12 @@
+[Unit]
+Description=Check idle build-queue cache pressure every 30 seconds
+After=maven-scheduler.service
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=1s
+Unit=sstack-cache-reclaim.service
+
+[Install]
+WantedBy=timers.target

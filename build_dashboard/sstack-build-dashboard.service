@@ -1,0 +1,36 @@
+[Unit]
+Description=sStack read-only build dashboard
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I -B /opt/sstack-build-dashboard/server.py --config /etc/sstack/build-dashboard.json
+Restart=on-failure
+RestartSec=5
+Nice=19
+CPUQuota=10%
+MemoryHigh=64M
+MemoryMax=96M
+MemorySwapMax=0
+TasksMax=16
+IOWeight=10
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+UMask=0077
+# SQLite read-only WAL readers still coordinate through the -shm sidecar.
+# Do not bind-mount an individual sidecar: SQLite can replace its inode.
+ReadWritePaths=/var/lib/sstack-remote-maven
+ReadOnlyPaths=/var/lib/sstack-remote-maven/jobs /etc/sstack
+
+[Install]
+WantedBy=multi-user.target

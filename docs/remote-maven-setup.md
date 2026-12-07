@@ -7,7 +7,8 @@ architecture and the [operations guide](remote-maven-operations.md) for recovery
 
 ## Requirements
 
-The build server requires Linux, systemd, cgroup v2, Docker with the systemd
+The build server requires Linux 6.11 or newer (or a validated backport of
+`memory.reclaim` with per-request swappiness), systemd, cgroup v2, Docker with the systemd
 cgroup driver, Python 3.12 or newer, Git, and JDK 21. The installed Maven version
 is 3.9.12, matching the inspected Columbus wrapper. The client needs Python 3.10
 or newer, Git, OpenSSH, and an inspected Maven shell launcher.
@@ -38,7 +39,7 @@ the toolchain and stage the service files:
 
 ```bash
 python3 packaging/remote-maven/bootstrap_maven.py
-python3 packaging/remote-maven/install_server.py
+python3 packaging/remote-maven/install_server.py --with-dashboard
 python3 packaging/remote-maven/configure_server.py
 ```
 
@@ -46,6 +47,27 @@ These installers refuse existing destinations. The configuration step creates
 the `sstack-build`, `sstack-submit`, and `maven-build` accounts or groups. It does
 not start services. For an existing deployment, follow the upgrade procedure
 instead of deleting installed paths to make installation succeed.
+
+The fresh-server installer always stages guarded cache maintenance and wires its
+timer into scheduler startup. Starting the scheduler below starts that timer;
+no separate cache-fix installation is needed on a new host. The healthy interval
+and memory caps remain authoritative. See the
+[cache-maintenance guide](remote-maven-cache-maintenance.md) for its guards and
+kernel requirements.
+
+`--with-dashboard` also stages the optional dashboard, its configuration helper
+and its tunnel unit. Omit that flag for a queue-only server. Dashboard credentials,
+Cloudflare tokens, DNS routes and web-service activation remain separate; they
+must be unique to the new host. After server configuration, generate its private
+login without printing a password:
+
+```bash
+python3 /opt/sstack-build-dashboard/configure.py --hostname builds.example.com
+```
+
+Use a hostname you own. The command prints the mode-0600 login file's location;
+follow the [dashboard guide](../build_dashboard/README.md) to configure its
+dedicated Cloudflare tunnel and activate only those web services.
 
 The font libraries and DejaVu fonts are required by Java's font manager in
 Columbus's Excel-export tests. A headless JDK alone does not supply them when
@@ -134,12 +156,13 @@ systemctl daemon-reload
 systemctl start sstack-builds.slice remote-maven-docker.service
 systemctl start maven-scheduler.service remote-maven.service
 systemctl is-active remote-maven-docker.service maven-scheduler.service remote-maven.service
+systemctl is-active sstack-cache-reclaim.timer
 ```
 
 Enable the service units for boot only after a live execution and cleanup proof:
 
 ```bash
-systemctl enable remote-maven-docker.service maven-scheduler.service remote-maven.service
+systemctl enable remote-maven-docker.service maven-scheduler.service remote-maven.service sstack-cache-reclaim.timer
 ```
 
 ## Configure SSH submission

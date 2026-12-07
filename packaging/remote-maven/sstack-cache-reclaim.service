@@ -1,0 +1,33 @@
+[Unit]
+Description=Recover cold build cache only for an idle memory-blocked queue
+After=maven-scheduler.service
+ConditionPathExists=/sys/fs/cgroup/sstack.slice/sstack-builds.slice/memory.reclaim
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /opt/sstack-cache-reclaim/cache_reclaim.py --config /etc/maven-scheduler/config.json --cgroup /sys/fs/cgroup/sstack.slice/sstack-builds.slice --apply
+RuntimeDirectory=sstack-cache-reclaim
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+Nice=19
+CPUQuota=10%
+MemoryMax=48M
+MemorySwapMax=0
+TasksMax=8
+IOWeight=10
+TimeoutStartSec=15s
+NoNewPrivileges=true
+# Reading PID 1's namespace identities requires the ptrace read capability.
+CapabilityBoundingSet=CAP_SYS_PTRACE
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ReadOnlyPaths=/sys/fs/cgroup
+ReadWritePaths=/sys/fs/cgroup/sstack.slice/sstack-builds.slice/memory.reclaim
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
