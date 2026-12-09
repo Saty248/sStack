@@ -38,7 +38,7 @@ CP next
 CP agent-ready --role implementer --provider <provider> --model <model>
 ```
 
-`--endpoint pr` declares requested PR delivery. The default is local. The helper
+`--endpoint pr` declares PR delivery and is the default. Use `--endpoint local` for an explicit local-only request. The helper
 does not grant external permissions. Use the endpoint the user requested. For a
 later separate PR task, reuse the existing project plan and initialize a distinct
 PR checkpoint after authorization, then satisfy its current gates.
@@ -65,10 +65,7 @@ itself into a model's context.
 
 Bootstrap records the policy, playbook, approved-scope revision, base and model
 selection it covers. It is required before agent eligibility, command execution,
-work/review receipts and completion. Repeat it after resume, scope/model/policy
-changes or a base move. Repeating an identical bootstrap preserves otherwise
-current evidence. On resume, unchanged model choices preserve current evidence
-but the instructions must be loaded again.
+work/review receipts and completion. Repeat it after scope/model/policy changes or a base move. On a fresh context, load the instructions again; resuming in the same unchanged context does not require repeated bootstrap.
 
 ## Execution workers and continuation
 
@@ -170,7 +167,7 @@ or approve a downgrade. Preserve all repository-required checks.
 ## Run commands and retain actual results
 
 ```text
-CP run --key check:module-tests --timeout 1200 -- <actual-command> <arguments>
+CP run --key check:module-tests --cwd <module-relative-to-checkout> --timeout 1200 -- <actual-command> <arguments>
 CP run --key proof:original-scenario -- <actual-scenario-command> <arguments>
 ```
 
@@ -308,8 +305,7 @@ approval until the user approves the revised plan. Scope judgement remains the
 parent's responsibility. Exact-diff approval requirements are separate.
 
 Resolve after the correction, before the final checks/review round. Findings and
-dispositions increment the evidence round so old receipts cannot close a new
-finding. Allowed dispositions are `fixed`, `mitigated`, `accepted` and
+A blocking finding starts a new review round; recording a disposition does not invalidate checks or reviews recorded after that finding. Code, scope, model, policy and requirement changes still invalidate their bound evidence. Allowed dispositions are `fixed`, `mitigated`, `accepted` and
 `not-reproduced`. Acceptance also needs `--authority-ref` for the policy-authorized
 decision. Missing reproduction alone does not justify dismissing a valid finding.
 
@@ -323,13 +319,13 @@ The binding includes:
 - Current comparison-base commit.
 - Tracked and nonignored untracked file bytes, paths, executable mode and symlinks.
 - A staged version that differs from the worktree and HEAD.
-- Approved plan scope, amendment revision, finding/requirement round and model map.
+- Approved plan scope, amendment revision, requirement round and model map. Blocking findings separately advance the review round.
 - Execution-policy digest: V2 entrypoint/references and runtime helpers, upstream mode/worker and
   the complete bundle manifest. An upstream pin or adapter change invalidates
   earlier proof/review receipts even when application code is unchanged.
 
 Upgrading an older V2 checkpoint to this execution policy preserves its history
-but makes old receipts stale. Resume, reconfirm models, reconcile the plan and
+but makes old receipts stale. Resume, reconcile the model map and plan, and
 rerun required checks/reviews. Do not relabel or migrate old passes into new ones.
 Relocating an otherwise identical package does not itself change the digest.
 
@@ -354,11 +350,11 @@ CP handoff
 ```
 
 The gate requires all declared passing commands, applicable reviews, unchanged
-evidence files and no open blocking findings. `local-complete` is terminal and
-cannot track a PR. Its status remains inspectable. Initialize a new checkpoint
-for new work; do not edit JSON to reopen a terminal task.
+evidence files and no open blocking findings. `local-complete` ends local delivery. Its status remains inspectable; use a new checkpoint for unrelated work.
 
-For requested PR work, record E2E impact separately from executed tests, complete
+If the user later requests a PR, use `CP promote-pr --user-ref <actual-request-reference>` to reopen the same checkpoint; revalidate current evidence and record missing PR requirements.
+
+For PR work, record E2E impact separately from executed tests, complete
 the local gate, publish through Columbus's checked wrapper, immediately link the
 PR in T3, then track it:
 
@@ -408,17 +404,16 @@ The helper does not merge or attach/detach watches.
 ```text
 CP block --reason <missing-prerequisite-or-decision> --evidence-ref <actual-evidence-ref>
 CP resume
-CP models --catalog <current-catalog> --selection <reconfirmed-map> --user-ref <answer-reference>
-CP bootstrap --playbook <current-playbook>
 CP status
 CP path
 ```
 
-Resume invalidates model consent for new work until reconfirmed. An unchanged
-model map preserves otherwise current evidence. Refresh actual external state
+Resume retains the existing model selection and unchanged evidence. Reload bootstrap in a fresh context or when its inputs change. Refresh actual external state
 and source requirements before continuing. Stop the old watch before an explicit
 handoff; a receiving thread records its ownership and attaches its own watch.
 
 These records improve freshness and traceability. Approval, model catalogs,
 reviewer provenance, report verdicts and remote observations still rely on honest
 host execution. Neither a checkpoint nor a report proves that arbitrary code is safe.
+
+Before expensive checks, verify required tools, the checkout, module/POM, effective command and backend. Finish optional cleanup first and run cheap relevant compilation before integration checks. Cancel a confirmed mistaken job using its own backend. Record backend and job/request identity; recover a remote job with `sstack-maven status`, `wait`, or `resubmit` as appropriate, never local scheduler status or a fresh submission. Reuse an unchanged successful hook run only when its actual result proves the declared check.

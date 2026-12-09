@@ -165,7 +165,7 @@ class DeliverV2Tests(unittest.TestCase):
         self.assertFalse(self.cp("profile")["approval_current"])
         self.cp("agent-ready", "--role", "implementer", "--provider", "fixture", "--model", "fixture-main", ok=False)
         self.cp("resume")
-        self.cp("profile", ok=False)
+        self.assertFalse(self.cp("profile")["execution_loaded"])
 
     def copied_checkpoint(self):
         skills = self.root / "copied skills"
@@ -423,6 +423,13 @@ class DeliverV2Tests(unittest.TestCase):
         self.review("complexity", "other-adversarial")
         self.cp("gate", ok=False)
 
+    def test_structured_review_verdict_is_not_guessed_from_prose(self):
+        self.start("S1")
+        self.checks()
+        self.report.write_text("Verdict: pass\nNo new blocking correctness findings.\n")
+        self.reviews()
+        self.assertTrue(self.cp("gate")["passed"])
+
     def test_blocking_findings_require_disposition_and_renewed_evidence(self):
         self.start("S1")
         self.checks()
@@ -441,14 +448,49 @@ class DeliverV2Tests(unittest.TestCase):
         self.reviews("2")
         self.assertTrue(self.cp("gate")["passed"])
 
+    def test_finding_bookkeeping_preserves_checks_and_post_finding_reviews(self):
+        self.start("S1")
+        self.checks()
+        self.reviews()
+        self.cp("finding", "--id", "f1", "--severity", "blocking", "--summary", "Issue",
+                "--source-ref", "fixture-review")
+        self.reviews("after-finding")
+        self.cp("resolve", "--id", "f1", "--disposition", "not-reproduced", "--evidence-ref", "fixture-proof")
+        self.assertTrue(self.cp("gate")["passed"])
+        self.cp("finding", "--id", "f2", "--severity", "blocking", "--summary", "New issue",
+                "--source-ref", "fixture-review")
+        self.cp("resolve", "--id", "f2", "--disposition", "not-reproduced", "--evidence-ref", "fixture-proof")
+        failures = self.cp("gate", ok=False)["failures"]
+        self.assertTrue(any("review:adversarial" in f for f in failures))
+        self.assertFalse(any("check:verify" in f for f in failures))
+
+    def test_module_cwd_is_recorded_and_cannot_escape_checkout(self):
+        self.start()
+        (self.project / "module").mkdir()
+        result = self.cp("run", "--key", "check:verify", "--cwd", "module", "--", sys.executable,
+                         "-c", "from pathlib import Path; assert Path.cwd().name == 'module'")
+        self.assertEqual(result["receipts"][-1]["cwd"], str(self.project / "module"))
+        self.cp("run", "--key", "check:verify", "--cwd", "..", "--", sys.executable, "-c", "pass", ok=False)
+
+    def test_default_pr_and_local_promotion(self):
+        state = self.cp("init", "--plan", str(self.plan), "--base", self.base, "--tier", "S0",
+                        "--policy-ref", "fixture-policy", "--thread-ref", "fixture-thread")
+        self.assertEqual(state["endpoint"], "pr")
+
+    def test_completed_local_delivery_can_be_promoted_with_current_evidence(self):
+        self.start()
+        self.checks()
+        self.cp("local-complete")
+        self.cp("promote-pr", "--user-ref", "fixture-user-request")
+        self.assertEqual(self.cp("next")["action"], "impact:e2e")
+        self.impact()
+        self.assertEqual(self.cp("next")["action"], "publish-through-columbus")
+
     def test_resume_reasks_models_and_private_state_is_outside_checkout(self):
         self.start()
         self.checks()
         self.cp("block", "--reason", "Waiting for service", "--evidence-ref", "fixture-service-failure")
         self.cp("resume")
-        self.cp("gate", ok=False)
-        self.models()
-        self.cp("bootstrap", "--playbook", "feature")
         self.assertTrue(self.cp("gate")["passed"])
         path = Path(self.cp("path").stdout.strip())
         self.assertEqual(path.stat().st_mode & 0o777, 0o700)

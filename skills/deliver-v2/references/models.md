@@ -11,7 +11,7 @@ T3, call `orchestrator_capabilities` before the first `delegate_task` as require
 by the host. The parent's native tool can supply native choices. The parent chat
 model and a Codex CLI default are separate facts; do not infer one from the other.
 
-Ask through a host question tool or a concise chat question. Offer:
+Use the user’s persistent preferences: implementation and author cleanup use available Luna at low effort; adversarial, Interrogate and security reviews use available Luna at medium effort. Apply explicit per-task overrides. Discover the exact available model and provider; never silently substitute if unavailable. For unspecified roles, ask through a host question tool or a concise chat question. Offer:
 
 - Reuse the displayed saved map, when present.
 - One available model for all ordinary roles.
@@ -27,9 +27,7 @@ This adapter supports low, medium, high and xhigh. Offer the intersection with
 the observed model's efforts. Report other requested levels as an adapter gap
 instead of silently lowering them.
 
-Wait for the answer before any child starts. Existing explicit choices for this
-run satisfy the question. Saved defaults alone do not. On resume, ask whether to
-reuse/change the displayed task map. Do not ask for the same answered choice again.
+Wait for any necessary answer before starting the affected child. Explicit choices and persistent preferences satisfy the question. On resume reuse the confirmed map unless the user changes it or a model is unavailable. Do not ask for the same answered choice again.
 
 ## Files recorded by the parent
 
@@ -85,8 +83,7 @@ The parent must obtain it from actual capabilities, not invent a permissive list
 
 ## Full-mode role binding
 
-Run mandatory `bootstrap` after confirmation and again after resume or changed
-scope/model/policy. Optional `profile` is derived context, not a second configuration
+Run mandatory `bootstrap` after confirmation and again when context must be reloaded or scope/model/policy changes. Optional `profile` is derived context, not a second configuration
 store. The same parent reads the full mode and selects its playbook. These
 bindings override upstream role defaults, automatic effort adjustments and
 fallback chains, including those inside routed skills:
@@ -137,4 +134,4 @@ retained for V1 tasks. Read Swarm/Arena/Interrogate when the mode selects them.
 
 One parent writes the checkpoint, reconciles findings, integrates worker results,
 publishes when requested and owns the PR watch. Pass only bounded redacted
-evidence to workers. Read-only review roles do not receive production credentials.
+evidence to workers. Specify the actual checkout and immutable comparison base in each brief; verify both before review. Ask for concise findings with evidence and reuse current reports while their artifact and policy remain unchanged. Read-only review roles do not receive production credentials.

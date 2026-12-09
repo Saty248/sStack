@@ -78,9 +78,7 @@ class DeliveryContinuationTests(unittest.TestCase):
         handoff = self.task.cp("handoff")
         self.assertEqual(handoff["blocker"]["evidence_ref"], "fixture-tool-error")
         self.task.cp("resume")
-        self.assertEqual(self.task.cp("next")["action"], "ask-models")
-        self.task.models()
-        self.assertEqual(self.task.cp("next")["action"], "bootstrap")
+        self.assertEqual(self.task.cp("next")["action"], "present-plan-only")
 
     def test_work_kinds_models_reuse_and_verifier_artifact_are_checked(self):
         self.task.start()

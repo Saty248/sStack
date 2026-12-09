@@ -15,7 +15,7 @@ Columbus. Resolve this skill's real path before reading sibling resources.
 
 An explanation or code-trace question is read-only unless the user requests a
 change. Answer that question without inventing an implementation task. For a
-change request, local delivery is the default and includes the whole loop below.
+change request, PR delivery is the default and includes the whole loop below; honor an explicit local-only or no-PR request.
 Use `init --intent plan-only` only when planning alone was requested.
 
 After the user confirms scope and models, continue through implementation,
@@ -37,12 +37,12 @@ state migration. The checkpoint is a recorder/gate, not a host end-turn hook.
    Read applicable `AGENTS.md`, `.ai/workflow/SKILL.md` and the project sources in
    [routing](references/routing.md). Columbus policy applies throughout the task.
    Preserve user work. Missing mandatory project procedures are blockers.
-2. **Before any child starts, ask the user to select or confirm its models.**
+2. **Before any child starts, resolve its models from the user’s explicit choices and available capabilities.**
    Follow [models](references/models.md). Confirm actual available providers,
    models, effort, panels and concurrency. Honor choices already supplied for
-   this run. Saved defaults alone are not consent. No silent substitution or
+   this run. The user’s persistent model preferences count as choices; ask only for roles not specified or when a choice is unavailable. No silent substitution or
    effort adjustment outside the confirmed map.
-3. Select plan-only, local, requested PR delivery, or resume. Local is the default
+3. Select plan-only, local, requested PR delivery, or resume. PR is the default
    endpoint. Create/reuse the canonical Columbus draft plan; initialize/read the
    V2 checkpoint. Record the actual model-answer reference. Use the
    [checkpoint reference](references/evidence.md) for commands. The plan must
@@ -52,10 +52,10 @@ state migration. The checkpoint is a recorder/gate, not a host end-turn hook.
    mode, selected playbook and confirmed task context. Consume that output in
    the agent context. `cat > file`, `> /dev/null` and a hash/profile alone do not
    load instructions. If output truncates, read the missing ranges before work.
-   Refresh bootstrap after scope/model/policy changes and resume. `profile` is
+   Refresh bootstrap after scope/model/policy changes or a fresh context; do not repeat it in the same unchanged context. `profile` is
    optional derived context, not an activation or completion receipt.
-5. On resume, refresh live project/PR state and run `resume`; reconfirm the saved
-   model map before new agents. A V1 checkpoint is not a V2 checkpoint. Existing
+5. On resume, refresh live project/PR state and run `resume`; reuse the saved
+   model map unless the user changes it or a choice is unavailable. A V1 checkpoint is not a V2 checkpoint. Existing
    V2 receipts from the old execution policy need renewed evidence; do not rewrite
    their history. Keep a single PR-watch owner.
 
@@ -123,7 +123,7 @@ handoff means ready for the project gate, not permission to publish.
 ## Columbus review and repair gate
 
 Classify the final current scope using the checkout's review policy. Run its
-selected `verify` checks, author checks and required independent review packet.
+selected `verify` checks, author checks and required independent review packet. If the project pre-push hook owns a broad check, run it once on the final unchanged artifact and record its actual result for the required check; do not duplicate it before publication.
 At the audited policy, S1+ requires a fresh adversarial reviewer with a separate
 Ponytail/debt/scaling report; S2+ adds a separate fresh security reviewer. Read
 the live policy for current tiers, exemptions, floors and exact report format.
@@ -154,7 +154,7 @@ run `handoff` and hand back results. No PR or watch. For a genuine blocker, use
 `block --reason <specific-blocker> --evidence-ref <actual-tool-or-decision-ref>`
 and report the uncompleted items. Merely not having run them is not a blocker.
 
-For requested PR delivery, complete Columbus `create-pr`'s final classification,
+For PR delivery, complete Columbus `create-pr`'s final classification,
 fresh reviews, E2E impact and checked packet. Its wrapper and template own
 publication, not upstream worker PR defaults or Shipping. Immediately link every
 created/pushed PR to T3, then `track-pr`. Follow

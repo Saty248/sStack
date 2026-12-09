@@ -60,7 +60,7 @@ checkout/worktree, then describe the task:
 > Fix the failed request in this Jam: `<Jam URL>`. Here is the related Sentry
 > event: `<Sentry URL>`. Keep the changes local.
 
-The first agent-related question asks you to choose/confirm the models. V2 then
+V2 uses your specified model preferences and asks for choices where needed. It then
 investigates, drafts the Columbus plan and waits for approval of that scope.
 If your host does not select V2 automatically, start with `/deliver-v2` or give
 the installed `~/.agents/skills/deliver-v2/SKILL.md` path.
@@ -224,9 +224,7 @@ and fallback chains, including inside Swarm/Arena/Interrogate. Workers use the
 role for their actual job; verification uses the confirmed verifier. Optional
 panels without models remain disabled.
 
-The saved map is shown on resume and must be reconfirmed before new agent work.
-An explicit choice already given for this run counts; a stored profile alone
-does not. Unavailable requested models require your new choice. There is no
+The confirmed map is reused on resume. Persistent user preferences select Luna low for implementation and Luna medium for adversarial, Interrogate and security reviews. Unavailable requested models require your new choice. There is no
 silent provider fallback. The parent chat retains its current model.
 
 Model/effort files and the question protocol are documented in the
@@ -357,8 +355,7 @@ Repository-required execution and the parent's honest reporting remain necessary
 ## Local work, PRs and resume
 
 Local tasks finish after applicable checks, behavior proof and required reviews.
-`local-complete` is terminal. They cannot track a PR through the helper. A later
-separately authorized PR task can reuse the canonical plan with a new V2 task ID.
+For a later user-requested PR, `promote-pr` reopens the same checkpoint and checks current evidence. PR delivery is the default unless the user requests local-only work.
 
 Requested PR tasks follow Columbus create-pr and its checked wrapper. The parent
 immediately links every create/push in T3 and uses requested PR-event maintenance.

@@ -224,6 +224,10 @@ def identity(project, state):
     return sha(packed(value))
 
 
+def review_identity(project, state):
+    return sha(packed([identity(project, state), state.get("review_round", 0)]))
+
+
 def validate_models(catalog, selection):
     if not isinstance(catalog, dict) or not isinstance(selection, dict):
         raise ValueError("Catalog and selection must be JSON objects")
@@ -348,9 +352,10 @@ def artifact_ok(receipt):
 def gate(project, state):
     require_approval(state)
     binding = identity(project, state)
+    review_binding = review_identity(project, state)
     latest = {}
     for receipt in state["receipts"]:
-        matches = receipt["binding"] == binding
+        matches = receipt["binding"] == (review_binding if receipt["key"].startswith("review:") else binding)
         if receipt["key"] == "work:implementation":
             matches = receipt.get("execution_context") == state["execution"]["context"]
         if matches:
@@ -417,7 +422,7 @@ def continuation(project, state, watch_ref=None, agent_wait_ref=None, run_id=Non
                     ["review:" + run["role"]] if run.get("role") in {"security", "interrogate"} else [])
             completed = {r["key"] for r in state["receipts"] if r.get("run_id") == run_id}
             current = (run.get("execution_context") == state["execution"]["context"] if run.get("kind") else
-                       run.get("binding") == outcome["binding"])
+                       run.get("binding") == review_identity(project, state))
             if not keys or set(keys) <= completed or not current:
                 raise ValueError("Agent wait requires a current registered kickoff with reports still pending")
             result.update(action="wait-agent", may_end_turn=True, agent_wait_ref=agent_wait_ref, run_id=run_id)
@@ -482,7 +487,7 @@ def active_command(directory):
         return None
 
 
-def execute_command(command, project, directory, log, timeout, key, scheduled, task=None):
+def execute_command(command, project, directory, log, timeout, key, scheduled, task=None, cwd=None):
     started = time.monotonic()
     progress_path = log.with_suffix(".progress.json")
     active_path = directory / "active-command.json"
@@ -500,7 +505,8 @@ def execute_command(command, project, directory, log, timeout, key, scheduled, t
 
     def heartbeat():
         elapsed = time.monotonic() - started
-        value = {"pid": os.getpid(), "key": key, "elapsed_seconds": elapsed,
+        backend = "remote-maven" if str(SKILLS.parent / 'remote_maven/entry.py') in command else ("local-scheduler" if scheduled else "local")
+        value = {"pid": os.getpid(), "key": key, "backend": backend, "cwd": str(cwd or project), "elapsed_seconds": elapsed,
                  "heartbeat_at": time.time(), "log": str(log), "scheduled": scheduled}
         progress = scheduler_progress(progress_path)
         message = f"deliver-v2: command active; elapsed={elapsed:.0f}s"
@@ -523,7 +529,7 @@ def execute_command(command, project, directory, log, timeout, key, scheduled, t
     try:
         with log.open("w") as stream:
             try:
-                process = subprocess.Popen(command, cwd=project, stdin=subprocess.DEVNULL,
+                process = subprocess.Popen(command, cwd=cwd or project, stdin=subprocess.DEVNULL,
                                            stdout=stream, stderr=subprocess.STDOUT, env=env)
                 while True:
                     heartbeat()
@@ -591,6 +597,14 @@ def operate(args, project, directory):
         return continuation(project, state, getattr(args, "watch_ref", None),
                             getattr(args, "agent_wait_ref", None), getattr(args, "run_id", None),
                             active=active_command(directory))
+    if args.command == "promote-pr":
+        if state["phase"] != "local-complete" or state["endpoint"] != "local":
+            raise ValueError("Only a completed local delivery can be promoted to PR delivery")
+        state["endpoint"], state["phase"] = "pr", "validating"
+        state["history"].append({"at": now(), "action": "promote-pr", "phase": state["phase"],
+                                 "reference": args.user_ref})
+        common.atomic_write(path, json.dumps(state, indent=2) + "\n")
+        return state
     if state["phase"] in TERMINAL:
         raise ValueError("Task is complete; start a new task for additional work")
     if args.command == "profile":
@@ -650,7 +664,10 @@ def operate(args, project, directory):
         command = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
         if not command:
             raise ValueError("Supply the actual command after --")
-        command, scheduled = scheduled_command(command, project)
+        cwd = (project / args.cwd).resolve()
+        if not cwd.is_relative_to(project) or not cwd.is_dir():
+            raise ValueError("Command working directory must be an existing directory within the checkout")
+        command, scheduled = scheduled_command(command, cwd)
         timeout = command_timeout(scheduled or args.scheduler_wrapper, args.timeout)
         binding = identity(project, state)
         log = directory / ("command-" + uuid.uuid4().hex + ".log")
@@ -658,13 +675,16 @@ def operate(args, project, directory):
         os.close(fd)
         item = {"key": args.key, "binding": binding, "passed": False, "at": now(),
                 "exit_code": None, "timed_out": False, "timeout_seconds": timeout,
-                "argv": command, "artifact": str(log), "artifact_sha256": None}
+                "argv": command, "cwd": str(cwd),
+                "backend": "remote-maven" if str(SKILLS.parent / 'remote_maven/entry.py') in command else
+                           ("local-scheduler" if scheduled or args.scheduler_wrapper else "local"),
+                "artifact": str(log), "artifact_sha256": None}
         state["receipts"].append(item)
         state["phase"] = "validating"
         # An interrupted check must not leave an older passing receipt current.
         common.atomic_write(path, json.dumps(state, indent=2) + "\n")
         code, timed_out = execute_command(command, project, directory, log, timeout, args.key,
-                                         scheduled or args.scheduler_wrapper, task=state['task'])
+                                         scheduled or args.scheduler_wrapper, task=state['task'], cwd=cwd)
         unchanged = binding == identity(project, state)
         item.update(passed=code == 0 and unchanged, exit_code=code, timed_out=timed_out,
                     content_unchanged=unchanged, at=now(), artifact_sha256=sha(log.read_bytes()))
@@ -718,12 +738,12 @@ def operate(args, project, directory):
         if args.run_id in state["runs"]:
             raise ValueError("Start each fresh review with a new host run ID")
         state["runs"][args.run_id] = {"role": args.role, "provider": args.provider,
-                                      "model": args.model, "binding": identity(project, state), "at": now()}
+                                      "model": args.model, "binding": review_identity(project, state), "at": now()}
         state["phase"] = "reviewing"
     elif args.command == "review":
         require_approval(state)
         run = state["runs"][args.run_id]
-        binding = identity(project, state)
+        binding = review_identity(project, state)
         if run["role"] != REPORT_ROLE[args.kind] or run["binding"] != binding:
             raise ValueError("Review run has the wrong role or covered a stale artifact")
         report = args.report.read_text()
@@ -744,7 +764,8 @@ def operate(args, project, directory):
             raise ValueError("Finding ID exists; preserve its history and use a new ID for recurrence")
         state["findings"][args.id] = {"id": args.id, "severity": args.severity, "status": "open",
                                        "summary": args.summary, "source_ref": args.source_ref, "at": now()}
-        state["epoch"] += 1
+        if args.severity == "blocking":
+            state["review_round"] = state.get("review_round", 0) + 1
         state["phase"] = "implementing"
     elif args.command == "resolve":
         require_approval(state)
@@ -753,7 +774,6 @@ def operate(args, project, directory):
             raise ValueError("Risk acceptance requires the policy-authorized decision reference")
         finding.update(status=args.disposition, evidence_ref=args.evidence_ref,
                        authority_ref=args.authority_ref, resolved_at=now())
-        state["epoch"] += 1
     elif args.command in {"gate", "local-complete", "track-pr", "ready"}:
         result = gate(project, state)
         if args.command == "gate":
@@ -795,12 +815,10 @@ def operate(args, project, directory):
         state["remote"] = remote
     elif args.command == "block":
         state["blocker"] = {"reason": args.reason, "evidence_ref": args.evidence_ref, "at": now()}
-        state["phase"], state["models_confirmed"] = "blocked", False
+        state["phase"] = "blocked"
     elif args.command == "resume":
-        state["phase"], state["models_confirmed"] = "awaiting-models", False
+        state["phase"] = "implementing" if state.get("approval") else "awaiting-approval"
         state.pop("blocker", None)
-        if state.get("execution"):
-            state["execution"]["loaded"] = False
     state["history"].append({"at": now(), "action": args.command, "phase": state["phase"],
                               "reference": getattr(args, "user_ref", None) or
                               getattr(args, "reason", None) or getattr(args, "source_ref", None)})
@@ -854,7 +872,7 @@ def main():
     init.add_argument("--plan", type=Path, required=True)
     init.add_argument("--base", required=True)
     init.add_argument("--thread-ref", type=common.nonblank, required=True)
-    init.add_argument("--endpoint", choices=["local", "pr"], default="local")
+    init.add_argument("--endpoint", choices=["local", "pr"], default="pr")
     init.add_argument("--intent", choices=["deliver", "plan-only"], default="deliver")
     requirements = commands.add_parser("requirements")
     for target in (init, requirements):
@@ -870,12 +888,14 @@ def main():
                            choices=sorted(path.stem for path in PLAYBOOKS.glob("*.md")))
     for target in (models, commands.add_parser("approve")):
         target.add_argument("--user-ref", type=common.nonblank, required=True)
+    commands.add_parser("promote-pr").add_argument("--user-ref", type=common.nonblank, required=True)
     amend = commands.add_parser("amend")
     amend.add_argument("--within-scope", action="store_true")
     amend.add_argument("--reason", type=common.nonblank, required=True)
     run = commands.add_parser("run")
     run.add_argument("--key", required=True)
     run.add_argument("--timeout", type=int, default=None)
+    run.add_argument("--cwd", default=".", help="Working directory relative to the checkout")
     run.add_argument("--scheduler-wrapper", action="store_true",
                      help="Wrapper invokes maven-schedule; omit the default checkpoint timeout (does not wrap Maven)")
     run.add_argument("argv", nargs=argparse.REMAINDER)

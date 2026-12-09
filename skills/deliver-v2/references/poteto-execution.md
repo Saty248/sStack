@@ -115,8 +115,8 @@ security reports, plus E2E impact and the checked packet. Interrogate cannot
 filter that packet; author checks cannot satisfy its independent roles.
 
 For findings, amend the canonical plan and re-enter this same mode to repair.
-Record dispositions before final new checks/reviews. Changed code, models,
-requirements or execution policy makes old receipts stale. Obtain new required
+Record dispositions without rerunning unchanged valid checks or reviews recorded after the finding. Changed code, models,
+requirements or execution policy makes old receipts stale. After a blocking finding or changed artifact obtain new required
 reviewers; an old agent is not a fresh pass. Material scope changes return to
 approval. Missing proof and repeated unproductive repairs remain blockers.
 

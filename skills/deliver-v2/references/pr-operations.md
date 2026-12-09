@@ -53,5 +53,5 @@ user authorization. Do not infer them from a request to open a PR.
 
 Before final handoff on a terminal outcome, explicit stop or ownership transfer,
 call `unwatch_pull_request` for watches owned by this thread. A receiving thread
-reads the plan/checkpoint and actual live state, reconfirms models and attaches
+reads the plan/checkpoint and actual live state, reuses the existing model choices and attaches
 its own watch. Report an unavailable watcher instead of claiming active monitoring.
