@@ -64,6 +64,10 @@ first dry-run is reviewed; the main installer does not install this utility.
 
 - `skills/deliver/SKILL.md` is the original coordinator; `skills/deliver-v2/SKILL.md`
   bootstraps full poteto-mode and controls Columbus completion/publication gates.
+- `skills/deliver-stpm-v1/SKILL.md` coordinates WicketRun STPM work through
+  project-specific planning, verification, plan/docs and branch sync, PR
+  publication, and T3 monitoring. It asks for a model and reasoning effort at
+  each work stage.
 - Columbus-specific routing lives in deliver's project profile and reads the
   active checkout's workflow, plan, verify, and review policy.
 - Bundled pstack supplies V1 coordination and V2's full engineering execution policy.
@@ -144,6 +148,16 @@ For local work, for example:
 Deliver follows Columbus's live project gates and stops at the requested local
 endpoint. PR publication and monitoring happen only when requested. Existing
 checkpoint state and the owner's installed personal skills are preserved.
+
+## Use the global skill for WicketRun STPM
+
+In a T3 conversation opened on the WicketRun monorepo checkout, invoke
+`deliverStpmV1` with an issue or a description. It follows WicketRun's live
+package and review rules, asks for the model and reasoning effort at each work
+stage, and keeps the canonical plan, applicable specs, behavior docs,
+verification evidence, and PR summary aligned. Plan approval gates code
+changes; an approved delivery run can publish and monitor its PR through merge
+or closure.
 
 ### Refresh pstack
 
