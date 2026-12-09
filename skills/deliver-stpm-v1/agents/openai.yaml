@@ -1,0 +1,4 @@
+interface:
+  display_name: "deliverStpmV1"
+  short_description: "Deliver WicketRun STPM changes through a watched PR"
+  default_prompt: "Use $deliver-stpm-v1 to take this WicketRun issue from plan through a verified PR."
