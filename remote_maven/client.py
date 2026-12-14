@@ -15,6 +15,7 @@ import uuid
 from . import protocol
 from .bridge import classify, effective, project, reactor_argv, remote_argv, supported_launcher
 from .config import CLIENT_PATH, DEFAULT_REACTOR_THREADS, atomic_json, digest, load
+from .frontend import ARTIFACT, restore
 from .snapshot import capture, git, manifest, source_names
 from .store import TERMINAL
 from maven_scheduler.client import current_umask
@@ -144,6 +145,17 @@ def wait(config,job,root=None,snapshot=None):
                 call(config,{'action':'artifact','job':job,'name':'source.patch'},download=directory/'source.patch')
                 print('Review returned source changes at '+str(directory/'source.patch'),file=sys.stderr)
             if status['state']=='passed':
+                if os.environ.get('SSTACK_MAVEN_RESTORE_VAADIN') == '1':
+                    if root is None or snapshot is None:
+                        raise ValueError('Vaadin restoration requires the original attached submission')
+                    expected = result.get('artifacts', {}).get(ARTIFACT)
+                    if not expected:
+                        raise ValueError('successful build did not provide generated Vaadin frontend artifacts')
+                    path = directory / ARTIFACT
+                    call(config, {'action':'artifact','job':job,'name':ARTIFACT}, download=path)
+                    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                        raise ValueError('generated frontend artifact differs from result manifest')
+                    restore(root, path, snapshot)
                 return 0
             code=result.get('returncode')
             return code if type(code) is int and 0<code<=255 else 124 if 'timed_out' in status['state'] else 1

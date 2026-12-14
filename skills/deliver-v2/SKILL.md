@@ -43,7 +43,11 @@ state migration. The checkpoint is a recorder/gate, not a host end-turn hook.
    this run. The user’s persistent model preferences count as choices; ask only for roles not specified or when a choice is unavailable. No silent substitution or
    effort adjustment outside the confirmed map.
 3. Select plan-only, local, requested PR delivery, or resume. PR is the default
-   endpoint. Create/reuse the canonical Columbus draft plan; initialize/read the
+   endpoint. For a new PR, use the repository's current default branch unless
+   the user specifies another base. Refresh origin's default-branch reference,
+   pass that branch explicitly to the project PR wrapper, and bind the checkpoint
+   to the same base. Preserve an existing PR's target unless retargeting is
+   requested. Create/reuse the canonical Columbus draft plan; initialize/read the
    V2 checkpoint. Record the actual model-answer reference. Use the
    [checkpoint reference](references/evidence.md) for commands. The plan must
    include the complete delivery bar, not just editing and one focused test.
@@ -99,6 +103,11 @@ routes direct Maven checks to the VPS and records remote result manifests.
 The global startup bridge also covers explicit `./mvnw` calls inside hooks and
 workers. Source formatting stays local. Check callback registration for this
 thread; honor an explicit user deferral and report automatic continuation pending.
+When Columbus frontend checks need missing Vaadin-generated routes, run the
+project's documented package prerequisite through the remote bridge with
+`SSTACK_MAVEN_RESTORE_VAADIN=1`. The successful result must restore its generated
+frontend artifact to this unchanged checkout before the local hook runs. A
+missing artifact or conflict is a failure; do not fabricate files or bypass hooks.
 
 Without a registered remote profile, local Maven work uses the host
 `maven-schedule`. Checkpoint `run` wraps direct `mvn`/`./mvnw`. For a real scheduler
@@ -122,8 +131,12 @@ handoff means ready for the project gate, not permission to publish.
 
 ## Columbus review and repair gate
 
-Classify the final current scope using the checkout's review policy. Run its
-selected `verify` checks, author checks and required independent review packet. If the project pre-push hook owns a broad check, run it once on the final unchanged artifact and record its actual result for the required check; do not duplicate it before publication.
+Classify the final current scope using the checkout's review policy. Select local
+checks by task and risk, run the author checks and obtain the independent review
+packet. For the current Columbus policy, the actual wrapper push runs selected
+non-Maven hook checks; do not rehearse the hook or make a verification push.
+Record its actual output after the push, and keep applicable CI checks outstanding
+until observed. Local Maven is risk-selected; do not run it merely to open a PR.
 At the audited policy, S1+ requires a fresh adversarial reviewer with a separate
 Ponytail/debt/scaling report; S2+ adds a separate fresh security reviewer. Read
 the live policy for current tiers, exemptions, floors and exact report format.

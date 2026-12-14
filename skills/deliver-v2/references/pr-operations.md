@@ -3,6 +3,10 @@
 The checkout's `create-pr`, checked wrapper, review policy and live protections
 own publication. Follow the host rules first and the existing
 [T3 lifecycle reference](../../deliver/references/t3.md) for shared details.
+For a new PR, refresh and target the repository's default branch unless the
+user requested another base. Pass that base explicitly to the checked wrapper
+and use the same base for classification and checkpoint evidence. Preserve an
+existing PR's target unless the user requests retargeting.
 
 Poteto-mode's engineering handoff means ready for the Columbus gate. Its Opening
 a PR, Shipping and Babysit defaults use the bindings in
@@ -16,9 +20,10 @@ ordinary final response, use `handoff`; for an attached PR watch, pass its actua
 call reference with `--watch-ref`. A real blocker needs a recorded evidence
 reference. A helper record does not itself attach a T3 watch.
 
-Before external writes, complete the final classification, actual required
+Before external writes, complete the final classification, applicable local
 checks/proofs, fresh reviewers, unchanged review reports, E2E impact and checked
-packet. Review staged files and preserve unrelated work. The wrapper may stage
+packet. Let the actual wrapper push run the project's selected push-hook checks;
+record their results and observe applicable CI checks after publication. Review staged files and preserve unrelated work. The wrapper may stage
 all changes; do not publish unrelated files accidentally.
 
 After every create/push, the next call links every affected PR to the current

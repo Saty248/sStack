@@ -144,6 +144,17 @@ def git_bytes(project, *args):
                           capture_output=True).stdout
 
 
+def default_base(project):
+    try:
+        ref = common.git(project, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
+        if not ref.startswith("refs/remotes/origin/"):
+            raise ValueError("Invalid origin default branch reference")
+        common.git(project, "rev-parse", "--verify", ref + "^{commit}")
+    except subprocess.CalledProcessError as exc:
+        raise ValueError("Cannot resolve origin's default branch; refresh origin/HEAD or pass --base") from exc
+    return ref.removeprefix("refs/remotes/")
+
+
 def file_value(project, name):
     path = project / os.fsdecode(name)
     if not path.parent.resolve().is_relative_to(project):
@@ -568,8 +579,8 @@ def operate(args, project, directory):
         state = {"version": 2, "project": str(project), "task": args.task,
                  "intent": args.intent,
                  "plan": str(plan), "thread_ref": args.thread_ref,
-                 "base_ref": args.base, "endpoint": args.endpoint, "tier": args.tier,
-                 "policy_ref": args.policy_ref, "checks": args.check or ["verify"],
+                 "base_ref": args.base or default_base(project), "endpoint": args.endpoint, "tier": args.tier,
+                 "policy_ref": args.policy_ref, "checks": [] if args.no_checks else args.check or ["verify"],
                  "proofs": args.proof or ["behavior"], "revision": 1, "epoch": 1,
                  "phase": "awaiting-models", "models_confirmed": False,
                  "approval": None, "models": {}, "receipts": [], "runs": {},
@@ -652,7 +663,7 @@ def operate(args, project, directory):
         state["phase"] = "implementing" if state["approval"] else "awaiting-approval"
     elif args.command == "requirements":
         require_approval(state)
-        update = dict(tier=args.tier, checks=args.check or ["verify"],
+        update = dict(tier=args.tier, checks=[] if args.no_checks else args.check or ["verify"],
                       proofs=args.proof or ["behavior"])
         if any(state[key] != value for key, value in update.items()):
             state["epoch"] += 1
@@ -801,9 +812,18 @@ def operate(args, project, directory):
             if common.git(project, "status", "--porcelain"):
                 raise ValueError("PR readiness requires a clean checkout")
             checks = remote["required_checks"]
+            def accepted_check(check):
+                if check.get("status") != "completed":
+                    return False
+                if check.get("conclusion") == "success":
+                    return True
+                return (check.get("conclusion") == "skipped" and
+                        all(isinstance(check.get(key), str) and check[key].strip()
+                            for key in ("skip_policy_ref", "skip_scope_ref")))
+
             if (remote["mergeable"] is not True or remote["reviews_satisfied"] is not True or
                     remote["unresolved_threads"] != 0 or not checks or
-                    any(c["status"] != "completed" or c["conclusion"] != "success" for c in checks)):
+                    any(not accepted_check(c) for c in checks)):
                 raise ValueError("PR has missing/failing/pending checks, reviews, threads or mergeability")
             state["remote"] = remote
             state["phase"] = "ready"
@@ -870,7 +890,8 @@ def main():
     commands.add_parser("path")
     init = commands.add_parser("init")
     init.add_argument("--plan", type=Path, required=True)
-    init.add_argument("--base", required=True)
+    init.add_argument("--base", type=common.nonblank,
+                      help="Comparison base (defaults to origin's default branch)")
     init.add_argument("--thread-ref", type=common.nonblank, required=True)
     init.add_argument("--endpoint", choices=["local", "pr"], default="pr")
     init.add_argument("--intent", choices=["deliver", "plan-only"], default="deliver")
@@ -878,7 +899,10 @@ def main():
     for target in (init, requirements):
         target.add_argument("--tier", choices=["S0", "S1", "S2", "S3"], required=True)
         target.add_argument("--policy-ref", type=common.nonblank, required=True)
-        target.add_argument("--check", action="append", type=common.nonblank)
+        check_group = target.add_mutually_exclusive_group()
+        check_group.add_argument("--check", action="append", type=common.nonblank)
+        check_group.add_argument("--no-checks", action="store_true",
+                                 help="Explicitly declare no separate local checks")
         target.add_argument("--proof", action="append", type=common.nonblank)
     models = commands.add_parser("models")
     models.add_argument("--catalog", type=Path, required=True)

@@ -136,6 +136,18 @@ retain their artifacts. Queue metadata remains after artifact expiry. Snapshot
 deletion shares a lock with acceptance so an incoming job cannot lose its source.
 This installation does not add a daily timer automatically.
 
+## Restore Vaadin frontend prerequisites
+
+When a Columbus checkout needs generated user-app routes for local frontend
+checks, run the project's documented package prerequisite using the remote
+bridge with `SSTACK_MAVEN_RESTORE_VAADIN=1` in the invoking environment. A
+successful job returns a hashed `vaadin-generated.tar.gz` containing its
+generated frontend tree; the attached client verifies the result and source
+snapshot before restoring ignored files. Missing artifacts and conflicting local
+files fail the command. Preserve or reconcile conflicting files before retrying.
+The restore does not apply source patches or replace tracked files. A detached
+`wait` does not restore files because it lacks the original checkout snapshot.
+
 ## Upgrade a deployment
 
 Pause acceptance on the VPS, then inspect and drain the queue. Status reads,

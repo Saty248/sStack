@@ -12,6 +12,7 @@ import time
 import xml.etree.ElementTree as ET
 
 from .config import atomic_json, child, digest
+from .frontend import ARTIFACT, collect
 from .notify import deliver
 from .runtime import Runtime
 from .snapshot import source_patch
@@ -136,6 +137,8 @@ class Worker:
                             for key in counts:
                                 counts[key]+=int(suite.get(key,'0'))
             outcome=reason or ('failed' if code else 'source_changes_required' if changed else 'passed')
+            if outcome == 'passed' and collect(workspace, directory / ARTIFACT):
+                artifacts[ARTIFACT] = hashlib.sha256((directory / ARTIFACT).read_bytes()).hexdigest()
             release=Path(profile['java_home'])/'release'
             toolchain={'profile':profile,'java_release_sha256':hashlib.sha256(release.read_bytes()).hexdigest(),
                        'maven_launcher_sha256':hashlib.sha256(Path(shutil.which('mvn',path=profile['path'])).read_bytes()).hexdigest()}

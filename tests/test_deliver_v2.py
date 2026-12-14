@@ -473,9 +473,18 @@ class DeliverV2Tests(unittest.TestCase):
         self.cp("run", "--key", "check:verify", "--cwd", "..", "--", sys.executable, "-c", "pass", ok=False)
 
     def test_default_pr_and_local_promotion(self):
-        state = self.cp("init", "--plan", str(self.plan), "--base", self.base, "--tier", "S0",
+        self.git("update-ref", "refs/remotes/origin/trunk", self.base)
+        self.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+        state = self.cp("init", "--plan", str(self.plan), "--tier", "S0",
                         "--policy-ref", "fixture-policy", "--thread-ref", "fixture-thread")
         self.assertEqual(state["endpoint"], "pr")
+        self.assertEqual(state["base_ref"], "origin/trunk")
+
+    def test_missing_default_base_requires_explicit_base(self):
+        self.cp("init", "--plan", str(self.plan), "--tier", "S0",
+                "--policy-ref", "fixture-policy", "--thread-ref", "fixture-thread", ok=False)
+        state = self.init()
+        self.assertEqual(state["base_ref"], self.base)
 
     def test_completed_local_delivery_can_be_promoted_with_current_evidence(self):
         self.start()
@@ -518,6 +527,40 @@ class DeliverV2Tests(unittest.TestCase):
         self.assertEqual(self.cp("ready", "--observation", self.observation())["phase"], "ready")
         self.source.write_text("count = 2\n")
         self.cp("gate", ok=False)
+
+    def test_skipped_check_needs_policy_and_scope_evidence(self):
+        self.start(endpoint="pr")
+        self.checks()
+        self.impact()
+        self.cp("track-pr", "--url", "https://github.com/example/fixture/pull/7")
+        check = {"name": "java", "status": "completed", "conclusion": "skipped"}
+        for extra in ({}, {"skip_policy_ref": "policy"},
+                      {"skip_policy_ref": "policy", "skip_scope_ref": " "},
+                      {"skip_policy_ref": "policy", "skip_scope_ref": "scope", "status": "in_progress"},
+                      {"skip_policy_ref": "policy", "skip_scope_ref": "scope", "conclusion": "failure"},
+                      {"skip_policy_ref": "policy", "skip_scope_ref": "scope", "conclusion": "neutral"}):
+            self.cp("ready", "--observation", self.observation(required_checks=[check | extra]), ok=False)
+        result = self.cp("ready", "--observation", self.observation(required_checks=[
+            check | {"skip_policy_ref": "policy", "skip_scope_ref": "current-head-scope"}]))
+        self.assertEqual(result["phase"], "ready")
+
+    def test_explicit_no_checks_preserves_proof_and_can_be_reclassified(self):
+        self.start()
+        self.cp("requirements", "--tier", "S0", "--policy-ref", "risk-selection", "--no-checks")
+        self.work("implementation")
+        self.work("author-cleanup")
+        self.work("verification")
+        self.cp("gate", ok=False)
+        self.cp("run", "--key", "proof:behavior", "--", sys.executable, "-c", "pass")
+        self.assertTrue(self.cp("gate")["passed"])
+        self.cp("requirements", "--tier", "S0", "--policy-ref", "updated-selection", "--check", "lint")
+        self.cp("gate", ok=False)
+        self.cp("run", "--key", "check:lint", "--", sys.executable, "-c", "pass")
+        self.cp("run", "--key", "proof:behavior", "--", sys.executable, "-c", "pass")
+        self.work("implementation")
+        self.work("author-cleanup")
+        self.work("verification")
+        self.assertTrue(self.cp("gate")["passed"])
 
     def test_closed_pr_can_complete_while_blocked_with_stale_local_code(self):
         self.start(endpoint="pr")

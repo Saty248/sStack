@@ -22,11 +22,15 @@ python3 <resolved-v2-skill>/scripts/checkpoint.py --project <checkout> --task <l
 ## Initialize, confirm and approve
 
 Create/reuse the actual canonical Columbus plan. It can be a draft during
-investigation; approve only its completed scope. Set the base from the task's
-actual comparison base and the tier/checks from current repository policy.
+investigation; approve only its completed scope. For a new PR, refresh the
+remote's default branch with `git remote set-head origin -a` after fetching;
+omitting `--base` resolves the local `origin/HEAD` to its branch at initialization.
+Pass `--base` for a user-requested target or an existing PR's target. If the
+remote default cannot be resolved, the helper fails rather than guessing. Use
+the same actual base for the project wrapper and current policy classification.
 
 ```text
-CP init --plan <plan-file> --base origin/dev --tier S1 \
+CP init --plan <plan-file> --tier S1 \
   --policy-ref <classification-evidence-reference> --thread-ref <current-thread-link> \
   --endpoint local --check verify --proof behavior
 CP models --catalog <observed-catalog.json> --selection <confirmed-selection.json> \
@@ -146,8 +150,11 @@ full-mode handoff and the separate fresh-review briefing.
 
 ## Required evidence
 
-`--check` and `--proof` repeat. The defaults are `verify` and `behavior`. Choose
-keys that describe the actual selected commands. A proof command may run an
+`--check` and `--proof` repeat. The defaults are `verify` and `behavior`; these
+are evidence key names, not Maven commands. Choose check keys from the actual
+risk-selected local commands. Use `--no-checks` when no separate local check is
+required; this does not remove the behavior proof, author checks, push hook or CI
+requirements. Record the selection and its rationale in the plan. A proof command may run an
 existing UI/API/CLI scenario, a behavior test or a relevant documentation check.
 It is not automatically a browser E2E test. Avoid rerunning an identical expensive
 command merely to fill a second key; choose a distinct task-behavior proof.
@@ -382,12 +389,16 @@ The parent obtains a fresh live GitHub observation and writes this shape:
 ```
 
 Include every expected check from live policy. Missing/unknown expected checks
-remain pending. The helper cannot discover branch protection, authenticate this
-file or detect a deliberately omitted check. Its strict readiness path accepts
-successful completed checks, satisfied reviews, zero unresolved threads, a
-mergeable open PR, matching current head/base and a clean checkout. A project-
-authorized skipped/neutral exception must remain reported as blocked in this
-helper rather than relabelled as success.
+remain pending. For an intentionally skipped check, include nonempty
+`skip_policy_ref` and `skip_scope_ref` on that check, citing the current policy
+and the current-head scope decision that permits the skip. Preserve its actual
+`skipped` conclusion. The helper accepts only completed successes or skips with
+both references; neutral, cancelled, failed and pending checks remain blocked.
+The helper cannot discover branch protection, authenticate the observation or
+verify the references, scope decision, or completeness of the check list. The
+parent must establish these from live evidence. Readiness also requires satisfied
+reviews, zero unresolved threads, a mergeable open PR, matching current head/base
+and a clean checkout.
 
 ```text
 CP ready --observation <fresh-observation.json>
