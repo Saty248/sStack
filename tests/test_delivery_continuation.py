@@ -1,5 +1,6 @@
 """Replay the approval/continue/repair contract with explicitly synthetic reports."""
 import json
+from pathlib import Path
 import sys
 import unittest
 import test_deliver_v2 as fixtures
@@ -55,7 +56,9 @@ class DeliveryContinuationTests(unittest.TestCase):
         self.assertEqual(self.task.cp("next")["action"], "repair-findings")
         self.task.cp("amend", "--within-scope", "--reason", "Cover the original input family")
         self.assertEqual(self.task.cp("next")["action"], "bootstrap")
-        self.task.cp("bootstrap", "--playbook", "bug-fix")
+        packet = self.task.cp("bootstrap", "--playbook", "bug-fix", "--incremental").stdout
+        self.assertIn("Changed playbook", packet)
+        self.assertNotIn("# DeliverV2 execution bootstrap", packet)
         self.task.source.write_text("count = 2\n")
         self.task.cp("resolve", "--id", "edge-case", "--disposition", "fixed", "--evidence-ref", "fixture-fix")
         self.assertEqual(self.task.cp("handoff", ok=False)["action"], "work:implementation")
@@ -63,6 +66,37 @@ class DeliveryContinuationTests(unittest.TestCase):
         self.task.cp("handoff", ok=False)
         self.task.reviews("repaired", security=True)
         self.task.cp("local-complete")
+
+    def test_incremental_bootstrap_requires_prior_current_policy(self):
+        self.task.init()
+        self.task.models()
+        self.task.cp("bootstrap", "--playbook", "feature", "--incremental", ok=False)
+        self.task.cp("bootstrap", "--playbook", "feature")
+        packet = self.task.cp("bootstrap", "--playbook", "feature", "--incremental").stdout
+        self.assertIn("Current task context", packet)
+        self.assertNotIn("Changed playbook", packet)
+        self.assertNotIn("# DeliverV2 execution bootstrap", packet)
+        state_path = Path(self.task.cp("path").stdout.strip()) / "checkpoint.json"
+        state = json.loads(state_path.read_text())
+        state["execution"]["policy_sha256"] = "old-policy"
+        state_path.write_text(json.dumps(state))
+        self.task.cp("bootstrap", "--playbook", "feature", "--incremental", ok=False)
+        self.task.cp("bootstrap", "--playbook", "feature")
+
+    def test_parallel_reports_can_be_collected_before_repair_round(self):
+        self.task.start(tier="S2")
+        self.task.checks()
+        self.task.begin_review("adversarial")
+        self.task.begin_review("security", role="security")
+        self.task.review("adversarial", "adversarial", verdict="blocking")
+        self.task.review("complexity", "adversarial")
+        self.task.review("security", "security")
+        self.task.cp("finding", "--id", "issue", "--severity", "blocking",
+                     "--summary", "A defect", "--source-ref", "review")
+        self.assertEqual(self.task.cp("next")["action"], "repair-findings")
+        state = self.task.cp("status")
+        self.assertTrue(any(r["key"] == "review:security" for r in state["receipts"]))
+        self.task.cp("gate", ok=False)
 
     def test_plan_only_and_evidenced_blocker_are_valid_distinct_stops(self):
         self.task.cp("init", "--plan", str(self.task.plan), "--base", self.task.base,

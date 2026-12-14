@@ -337,6 +337,20 @@ def bootstrap_packet(project, state, playbook):
     return "\n\n".join(sections)
 
 
+def incremental_packet(project, state, playbook, previous_playbook):
+    sections = ["# DeliverV2 incremental bootstrap\n\n"
+                "The operator attests that the complete adapter and mode are still in the current "
+                "model context. In a fresh or compacted context, run full bootstrap instead."]
+    if playbook != previous_playbook:
+        path = PLAYBOOKS / (playbook + ".md")
+        sections.append("## Changed playbook: " + str(path) + "\n\n" + path.read_text())
+    sections.append("## Current task context\n\n```json\n" +
+                    json.dumps(runtime_profile(project, state), indent=2) + "\n```")
+    sections.append("## Continue\n\nUse the current plan, scope, base and model choices; "
+                    "follow the loaded policy and `next`. A digest does not prove comprehension.")
+    return "\n\n".join(sections)
+
+
 def required_keys(state):
     keys = {"check:" + value for value in state["checks"]}
     keys |= {"proof:" + value for value in state["proofs"]}
@@ -631,10 +645,15 @@ def operate(args, project, directory):
             state["phase"] = "implementing" if state["approval"] else "awaiting-approval"
     elif args.command == "bootstrap":
         require_models(state)
+        previous = state.get("execution", {})
+        if args.incremental and (not previous.get("loaded") or
+                                 previous.get("policy_sha256") != execution_policy()):
+            raise ValueError("Incremental bootstrap requires a prior full bootstrap under the current policy")
         context = execution_context(project, state, args.playbook)
         state["execution"] = {"loaded": True, "context": context, "playbook": args.playbook,
                               "policy_sha256": execution_policy(), "loaded_at": now()}
-        packet = bootstrap_packet(project, state, args.playbook)
+        packet = (incremental_packet(project, state, args.playbook, previous.get("playbook"))
+                  if args.incremental else bootstrap_packet(project, state, args.playbook))
     elif args.command == "agent-ready":
         require_execution(project, state)
         if args.role not in {"investigator", "arena_candidates", "arena_judge"}:
@@ -910,6 +929,8 @@ def main():
     bootstrap = commands.add_parser("bootstrap")
     bootstrap.add_argument("--playbook", required=True,
                            choices=sorted(path.stem for path in PLAYBOOKS.glob("*.md")))
+    bootstrap.add_argument("--incremental", action="store_true",
+                           help="Attest full policy remains in this model context; load only updated context and changed playbook")
     for target in (models, commands.add_parser("approve")):
         target.add_argument("--user-ref", type=common.nonblank, required=True)
     commands.add_parser("promote-pr").add_argument("--user-ref", type=common.nonblank, required=True)

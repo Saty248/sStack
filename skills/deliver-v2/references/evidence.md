@@ -69,7 +69,13 @@ itself into a model's context.
 
 Bootstrap records the policy, playbook, approved-scope revision, base and model
 selection it covers. It is required before agent eligibility, command execution,
-work/review receipts and completion. Repeat it after scope/model/policy changes or a base move. On a fresh context, load the instructions again; resuming in the same unchanged context does not require repeated bootstrap.
+work/review receipts and completion. In the same model context, after scope, base
+or model changes, use `CP bootstrap --playbook <name> --incremental` only if the
+full instructions are still available. It prints updated task context and, when
+changed, the complete new playbook. It rejects an absent prior bootstrap or a
+changed policy digest. A fresh or compacted context must run full bootstrap;
+the checkpoint cannot verify what the model remembers. Do not repeat bootstrap
+in an unchanged context.
 
 ## Execution workers and continuation
 
@@ -287,6 +293,14 @@ Complexity must come from the current adversarial run. A reused kickoff ID is
 rejected. A report for an artifact changed since kickoff is rejected. Optional
 Interrogate uses role/kind `interrogate` and its selected panel models.
 
+Launch all required independent reviewers against the same unchanged artifact
+where possible. Collect their complete reports before recording blocking
+findings: a blocking finding advances the checkpoint review round, so recording
+it early would make other in-flight reports stale. If a reviewer cannot finish,
+record the limitation and proceed with actionable findings; the missing review
+remains required. Combine compatible repairs, then run all fresh reviewers that
+current project policy requires on the repaired artifact.
+
 Copy the canonical reports unchanged into the Columbus packet. Use
 `--verdict blocking` for a blocking report. The helper records the coordinator's
 verdict; it does not parse every project report format or authenticate agent
@@ -303,7 +317,7 @@ Add the dated amendment to the canonical plan before changing code. Then:
 
 ```text
 CP amend --within-scope --reason <in-scope-repair-reason>
-CP bootstrap --playbook bug-fix
+CP bootstrap --playbook bug-fix --incremental
 CP resolve --id retry-1 --disposition fixed --evidence-ref <fix-reference>
 ```
 
@@ -311,13 +325,23 @@ Amend without `--within-scope` for a material scope/design change. This revokes
 approval until the user approves the revised plan. Scope judgement remains the
 parent's responsibility. Exact-diff approval requirements are separate.
 
-Resolve after the correction, before the final checks/review round. Findings and
-A blocking finding starts a new review round; recording a disposition does not invalidate checks or reviews recorded after that finding. Code, scope, model, policy and requirement changes still invalidate their bound evidence. Allowed dispositions are `fixed`, `mitigated`, `accepted` and
+Resolve after the correction, before the final checks/review round. A blocking
+finding starts a new review round; recording a disposition does not invalidate
+checks or reviews recorded after that finding. Code, scope, model, policy and
+requirement changes still invalidate their bound evidence. Allowed dispositions are `fixed`, `mitigated`, `accepted` and
 `not-reproduced`. Acceptance also needs `--authority-ref` for the policy-authorized
 decision. Missing reproduction alone does not justify dismissing a valid finding.
 
 Run the applicable checks/proofs again and start new required reviewers. The
 helper retains previous rounds. Use a new finding ID for a recurrence.
+
+Before rerunning, record the actual changed paths and classify their impact as
+documentation, formatting, tests, internal logic, authentication, schema, or
+architecture, including mixed categories. Identify affected checks and relevant
+trust or migration boundaries using repository evidence. This assessment guides
+test selection and reviewer briefing; it does not override the checkpoint's
+content-bound invalidation or waive any required Columbus review. Selective reuse
+after a blocking fix requires a separate change to Columbus policy and its gates.
 
 ## What changes invalidate evidence
 

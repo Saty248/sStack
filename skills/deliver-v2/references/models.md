@@ -83,7 +83,10 @@ The parent must obtain it from actual capabilities, not invent a permissive list
 
 ## Full-mode role binding
 
-Run mandatory `bootstrap` after confirmation and again when context must be reloaded or scope/model/policy changes. Optional `profile` is derived context, not a second configuration
+Run full `bootstrap` after confirmation and whenever context or policy must be
+reloaded. Use `bootstrap --incremental` for a scope/base/model refresh only
+when full instructions remain in the current model context and policy is
+unchanged. Optional `profile` is derived context, not a second configuration
 store. The same parent reads the full mode and selects its playbook. These
 bindings override upstream role defaults, automatic effort adjustments and
 fallback chains, including those inside routed skills:
@@ -134,4 +137,12 @@ retained for V1 tasks. Read Swarm/Arena/Interrogate when the mode selects them.
 
 One parent writes the checkpoint, reconciles findings, integrates worker results,
 publishes when requested and owns the PR watch. Pass only bounded redacted
-evidence to workers. Specify the actual checkout and immutable comparison base in each brief; verify both before review. Ask for concise findings with evidence and reuse current reports while their artifact and policy remain unchanged. Read-only review roles do not receive production credentials.
+evidence to workers. For investigators provide problem evidence and relevant
+entry points; for implementers provide the approved scope, contracts and likely
+files; for verifiers provide expected behavior, test plan and environment. These
+are starting points, not limits on independent inspection. Specify the actual
+checkout and immutable comparison base in each brief; verify both before review.
+Canonical reviewers receive only the briefing allowed by current Columbus
+policy, without author conclusions. Ask for concise findings with evidence and
+reuse current reports while their artifact and policy remain unchanged. Read-only
+review roles do not receive production credentials.

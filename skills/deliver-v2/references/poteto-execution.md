@@ -80,6 +80,13 @@ The completion bar includes applicable Columbus policy and the approved plan.
 Return the artifact/evidence/blockers to the parent. Do not publish or own a watch.
 ```
 
+Keep each worker's task-specific context bounded: investigators get symptoms,
+evidence and entry points; implementers get approved requirements, contracts
+and likely files; verifiers get observable behavior, test plan and environment.
+Workers may inspect additional source and must independently verify assumptions.
+Pass references and concise evidence rather than full transcripts or duplicated
+repository dumps. Required role and repository instructions still apply.
+
 The profile may initially report approval_current=false for read-only research.
 Refresh it after actual approval before coding. Check agent-ready for the assigned
 role. Do not pass a stale draft profile as implementation approval.
@@ -114,7 +121,9 @@ gate. It uses fresh Columbus adversarial/Ponytail/debt/scaling and required
 security reports, plus E2E impact and the checked packet. Interrogate cannot
 filter that packet; author checks cannot satisfy its independent roles.
 
-For findings, amend the canonical plan and re-enter this same mode to repair.
+Collect all available required reviewer reports on the unchanged artifact before
+recording blocking findings or editing, unless waiting would block useful work.
+Batch compatible fixes, amend the canonical plan and re-enter this same mode to repair.
 Record dispositions without rerunning unchanged valid checks or reviews recorded after the finding. Changed code, models,
 requirements or execution policy makes old receipts stale. After a blocking finding or changed artifact obtain new required
 reviewers; an old agent is not a fresh pass. Material scope changes return to

@@ -56,7 +56,10 @@ state migration. The checkpoint is a recorder/gate, not a host end-turn hook.
    mode, selected playbook and confirmed task context. Consume that output in
    the agent context. `cat > file`, `> /dev/null` and a hash/profile alone do not
    load instructions. If output truncates, read the missing ranges before work.
-   Refresh bootstrap after scope/model/policy changes or a fresh context; do not repeat it in the same unchanged context. `profile` is
+   Refresh after scope/model/base changes with `--incremental` only when the
+   full instructions remain in this same model context. Use full bootstrap for a
+   fresh or compacted context or changed policy. Do not repeat it in unchanged
+   context. `profile` is
    optional derived context, not an activation or completion receipt.
 5. On resume, refresh live project/PR state and run `resume`; reuse the saved
    model map unless the user changes it or a choice is unavailable. A V1 checkpoint is not a V2 checkpoint. Existing
@@ -149,6 +152,14 @@ review model, record the actual host execution reference and preserve reports
 unchanged. Author checks, Arena judges, Comment Sicko and optional Interrogate
 do not satisfy these independent roles. Keep valid policy/security findings even
 when they have no executable reproduction. E2E impact is not an executed E2E test.
+
+Launch all required reviewers on the same unchanged artifact where possible.
+Collect and record every available report before recording findings or editing:
+the first recorded blocking finding advances the review round. If one reviewer
+is unavailable or cannot finish, record that limitation and handle actionable
+findings without waiting indefinitely; never treat a missing report as a pass.
+Fix the collected blocking findings together when in scope, then obtain the
+fresh reviews required by current Columbus policy.
 
 For actionable findings, record ID/severity/source and amend the canonical plan
 before repair. Re-enter poteto-mode under the same adapter to fix the cause in
