@@ -34,8 +34,8 @@ to the same build VPS at `159.195.4.223`. Its persistent queue runs one build at
 a time across all connected servers. No Columbus repository changes are needed.
 
 Start with the [multi-server remote Maven guide](README-remote-maven.md) for
-client installation, per-server SSH keys, configuration, validation, and T3
-callbacks. For build-server administration, follow the separate
+client installation, per-server SSH keys, configuration, and validation. For
+build-server administration, follow the separate
 [remote Maven setup](docs/remote-maven-setup.md) and
 [operations guide](docs/remote-maven-operations.md). Registered Columbus checks
 use immutable workspace snapshots and a persistent single-worker queue. The
@@ -45,11 +45,9 @@ active checks, recent results and per-check durations through an authenticated
 Cloudflare Tunnel, independently of the build services.
 Remote Maven checks use two reactor threads by default inside each queued job;
 clients can request sequential execution or opt into three threads. Formatting
-stays local. Complete unattended setup requires T3 Connect, **Operate tasks**
-permission, a working T3 webhook binding for the originating chat, and a verified
-completion event that resumes that chat. A passing build or `doctor` alone does
-not complete setup. Follow the [required continuation setup and acceptance
-checklist](README-remote-maven.md#required-enable-and-verify-automatic-t3-continuation).
+stays local. The originating T3 turn waits on one reconnecting build observer;
+T3 Connect and completion callbacks are not required. Follow the
+[attached observer guide](README-remote-maven.md#keep-the-originating-t3-turn-active).
 The skill installer does not install or activate VPS services.
 The [implementation plan](docs/remote-maven-implementation-plan.md) records the
 requirements, design, implementation phases, and acceptance tests.

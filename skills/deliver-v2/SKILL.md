@@ -101,8 +101,9 @@ For a configured Columbus remote profile, follow the
 [remote Maven procedure](../deliver/references/remote-maven.md). Checkpoint `run`
 routes direct Maven checks to the VPS and records remote result manifests.
 The global startup bridge also covers explicit `./mvnw` calls inside hooks and
-workers. Source formatting stays local. Check callback registration for this
-thread; honor an explicit user deferral and report automatic continuation pending.
+workers. Source formatting stays local. Keep the originating T3 turn active on
+one retained command session until the observer returns a terminal result. Do not
+register a T3 Connect callback or start duplicate observers for build completion.
 When Columbus frontend checks need missing Vaadin-generated routes, run the
 project's documented package prerequisite through the remote bridge with
 `SSTACK_MAVEN_RESTORE_VAADIN=1`. The successful result must restore its generated

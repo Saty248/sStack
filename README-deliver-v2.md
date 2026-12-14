@@ -76,7 +76,7 @@ checkpoint commands route to the remote client; the user startup bridge covers
 Maven inside unchanged project wrappers and hooks. Source formatting stays local.
 Remote job manifests attach to command receipts. No local build fallback is used.
 See [operations](docs/remote-maven-operations.md) for reconnect, cancellation,
-source patches, callback registration, and interruption recovery.
+source patches, attached observation, and interruption recovery.
 
 The remaining requirements in this section apply to host-local scheduling.
 DeliverV2 uses the host-local `maven-schedule` command for local Maven builds,

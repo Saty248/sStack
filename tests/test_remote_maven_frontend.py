@@ -69,7 +69,7 @@ class FrontendArtifactTests(unittest.TestCase):
 
     def test_attached_client_downloads_and_restores_manifest_artifact(self):
         payload = self.artifact.read_bytes()
-        status = {'state': 'passed', 'created': 0, 'result': {'artifacts': {
+        status = {'state': 'passed', 'created': 0, 'snapshot': self.snapshot['digest'], 'result': {'artifacts': {
             ARTIFACT: hashlib.sha256(payload).hexdigest()}}}
         def call(_config, request, download=None):
             if request['action'] == 'status':
@@ -83,5 +83,5 @@ class FrontendArtifactTests(unittest.TestCase):
              patch.object(client, 'progress'), \
              patch.object(Path, 'home', return_value=self.root), \
              patch.dict(os.environ, {'SSTACK_MAVEN_RESTORE_VAADIN': '1'}):
-            self.assertEqual(client.wait({}, 'job', self.project, self.snapshot), 0)
+            self.assertEqual(client.wait({'ssh': {'host': 'test', 'user': 'test'}}, 'job', self.project, self.snapshot), 0)
         self.assertTrue((self.project / 'user-app/src/main/frontend/generated/flow/Flow.ts').exists())

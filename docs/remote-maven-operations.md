@@ -7,15 +7,17 @@ and publication policy.
 ## Submit and observe
 
 In a registered workspace, the existing Maven command waits for its remote job.
-It prints the job ID and a submission recovery directory. A detached invocation
-returns after acceptance:
+It prints the job ID and a submission recovery directory. Temporary transport
+failures retry with backoff and retain the same request and job; the attached
+process remains active. One observer per server/account/job is allowed on a host.
+A detached invocation returns after acceptance:
 
 ```bash
 sstack-maven submit -- verify -B
 sstack-maven list
 sstack-maven status <job-id>
 sstack-maven logs <job-id>
-sstack-maven wait <job-id>
+sstack-maven wait <job-id> --submission /private/submission/recovery-directory
 sstack-maven result <job-id>
 ```
 
@@ -26,8 +28,8 @@ is explicit:
 sstack-maven cancel <job-id>
 ```
 
-After an uncertain submission, retry its saved request. This retains the same
-idempotency key:
+After the process itself stops during an uncertain submission, retry its saved
+request. This retains the same idempotency key:
 
 ```bash
 sstack-maven resubmit /private/submission/recovery-directory
@@ -146,7 +148,9 @@ generated frontend tree; the attached client verifies the result and source
 snapshot before restoring ignored files. Missing artifacts and conflicting local
 files fail the command. Preserve or reconcile conflicting files before retrying.
 The restore does not apply source patches or replace tracked files. A detached
-`wait` does not restore files because it lacks the original checkout snapshot.
+Use `wait <job> --submission <recovery-directory>` after interruption to restore
+with the saved checkout snapshot and restore setting. Plain `wait` has no source
+context and cannot restore the generated files.
 
 ## Upgrade a deployment
 

@@ -4,10 +4,9 @@ Use this guide to connect another Linux development or T3 server to the existing
 build VPS at `159.195.4.223`. Repeat client setup for each Linux account that
 runs agents, terminal commands, or Git hooks.
 
-For the complete unattended Deliver/DeliverV2 workflow, T3 Connect and a verified
-completion callback are mandatory on every T3 host. Setup is incomplete until a
-remote build completion resumes its originating chat after the setup run ends.
-SSH access and a passing build alone do not satisfy this requirement.
+Deliver and DeliverV2 keep the originating T3 turn active while a single
+attached observer reconnects through temporary SSH failures. T3 Connect and a
+completion webhook are not required for this workflow.
 
 All clients share the VPS's persistent queue. The queue runs one build at a time
 and retains accepted work when a client disconnects. Each submission captures
@@ -274,47 +273,18 @@ threads. Three threads are available as an explicit opt-in, while the sequential
 default remains unchanged. See the
 [three-thread evidence and comparison limits](docs/remote-maven-validation.md#three-thread-reactor-trial).
 
-## Required: enable and verify automatic T3 continuation
+## Keep the originating T3 turn active
 
-Enable T3 Connect on each T3 host before declaring unattended workflow setup
-complete. Standalone terminal clients can submit and observe builds over SSH
-without callbacks, but that does not provide automatic workflow continuation.
+Run each build in one retained command session. The observer retries transient
+SSH interruptions using the original request or job ID, and the T3 agent keeps
+waiting on the same session until it returns. No T3 Connect callback is needed.
+A duplicate observer for the same server, account and job is rejected.
 
-Run these commands as the account running the T3 service:
-
-```bash
-t3 connect link --headless
-t3 service restart
-```
-
-If `t3` is not found, run these commands in the T3 host account/environment
-where the T3 CLI is installed; installing sStack does not install that CLI.
-
-Approve the device sign-in in your browser. Enable **Operate tasks** for the
-connection in **Settings > Sharing & access**. These commands run on the T3
-host, not the build VPS.
-
-Deliver and DeliverV2 register a callback for each originating chat when T3
-Connect is available, unless callbacks were explicitly deferred. They must not
-reuse a different chat's webhook. Keep bearer URLs private and follow the
-[callback setup procedure](docs/remote-maven-setup.md#t3-completion-callback)
-for manual binding and server hostname approval.
-
-Verify all of the following before declaring this T3 host ready:
-
-1. T3 Connect is linked and **Operate tasks** is enabled.
-2. The originating chat has a webhook task with a nonempty URL, its HTTPS
-   hostname is allowed by the build server, and its private binding is saved.
-3. Submit a remote check, end the initiating agent run, and confirm the real
-   completion event resumes that same chat without a manual message.
-4. The resumed agent fetches the job result and verifies its snapshot, outcome,
-   and cleanup.
-
-`doctor` checks queue access only; it does not verify callbacks. If a webhook
-URL is missing or the chat does not resume, report setup as incomplete and fix
-T3 access, task permission, binding, or delivery before unattended use. An
-explicit callback deferral leaves the unattended setup incomplete. Maven
-completion callbacks do not replace the separate PR CI watch.
+If the observer process or machine stops, the job continues on the VPS. Recover
+using the printed submission directory and job ID as described in the
+[operations guide](docs/remote-maven-operations.md#submit-and-observe). This
+manual recovery does not imply automatic restart of the T3 process. `doctor`
+checks queue connectivity; it does not prove an end-to-end build.
 
 ## Know which checks move
 
