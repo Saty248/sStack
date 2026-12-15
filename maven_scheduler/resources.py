@@ -23,9 +23,14 @@ def parse_config(text, label='<configuration>'):
         memory_mode = data.get('memory_mode', 'fixed')
         if memory_mode not in ('fixed', 'dynamic'):
             raise ValueError('memory_mode must be fixed or dynamic')
+        max_concurrent_builds = data.get('max_concurrent_builds', 1)
+        if type(max_concurrent_builds) is not int or not 1 <= max_concurrent_builds <= 2:
+            raise ValueError('max_concurrent_builds must be 1 or 2')
         required = {'min_available_bytes', 'healthy_seconds', 'max_wait_seconds'}
         if 'memory_mode' in data:
             required.add('memory_mode')
+        if 'max_concurrent_builds' in data:
+            required.add('max_concurrent_builds')
         if memory_mode == 'dynamic':
             required.add('dynamic_memory_capacity_bytes')
         if cpu_checks:
@@ -35,7 +40,7 @@ def parse_config(text, label='<configuration>'):
         if set(data) != required:
             raise ValueError('expected exactly: ' + ', '.join(sorted(required)))
         for name, value in data.items():
-            if name in ('cpu_checks', 'memory_mode'):
+            if name in ('cpu_checks', 'memory_mode', 'max_concurrent_builds'):
                 continue
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 raise ValueError(name + ' must be a finite number')
@@ -85,7 +90,7 @@ def _pressure(path):
         raise ResourceError(f"invalid CPU pressure in {path}: {exc}") from exc
 
 
-def sample(config, proc=Path('/proc'), cgroup=Path('/sys/fs/cgroup')):
+def sample(config, proc=Path('/proc'), cgroup=Path('/sys/fs/cgroup'), required_available_bytes=None):
     """Return (healthy, reason). Require a full cgroup v2 mount at its root.
 
     The caller must verify that its cgroup namespace exposes every applicable
@@ -144,9 +149,10 @@ def sample(config, proc=Path('/proc'), cgroup=Path('/sys/fs/cgroup')):
             if current == cgroup:
                 break
             current = current.parent
-        if available < config['min_available_bytes']:
+        threshold = config['min_available_bytes'] if required_available_bytes is None else required_available_bytes
+        if available < threshold:
             kind = 'estimated dynamic memory headroom' if dynamic else 'available memory'
-            return False, f'{kind} {available} bytes below {config["min_available_bytes"]}'
+            return False, f'{kind} {available} bytes below {threshold}'
         if check_cpu:
             pressure = max(pressures)
             if pressure > config['max_cpu_pressure_percent']:
@@ -207,13 +213,18 @@ class ResourceMonitor:
         except ValueError as exc:
             raise ResourceError(f'invalid CPU measurement: {exc}') from exc
 
-    def __call__(self):
+    def __call__(self, active_builds=1):
+        if type(active_builds) is not int or not 1 <= active_builds <= 2:
+            raise ValueError('active_builds must be 1 or 2')
+        # Current headroom already subtracts all active work from host and
+        # cgroup limits; preserve the configured reserve for each admission.
+        required = self.config['min_available_bytes']
         if self.config.get('cpu_checks', True) is False:
-            return sample(self.config, self.proc, self.cgroup)
+            return sample(self.config, self.proc, self.cgroup, required)
         try:
             snapshot = self._cpu_snapshot()
             previous, self.previous = self.previous, snapshot
-            healthy, reason = sample(self.config, self.proc, self.cgroup)
+            healthy, reason = sample(self.config, self.proc, self.cgroup, required)
             if previous is None or previous[0] != snapshot[0]:
                 return False, 'waiting for CPU idle baseline'
             idle_values = []
@@ -231,3 +242,6 @@ class ResourceMonitor:
         except ResourceError:
             self.previous = None
             raise
+
+    def for_active_builds(self, active_builds):
+        return lambda: self(active_builds)

@@ -1,5 +1,6 @@
-"""One durable worker; the local scheduler owns actual Maven containment."""
+"""Durable build workers; the local scheduler owns Maven containment."""
 import fcntl
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import hashlib
 import json
 import os
@@ -29,11 +30,15 @@ def own_tree(path,uid,gid):
 class Worker:
     def __init__(self,config):
         self.config=config
+        self.max_concurrent_builds=config.get('max_concurrent_builds',1)
+        if type(self.max_concurrent_builds) is not int or not 1 <= self.max_concurrent_builds <= 2:
+            raise ValueError('max_concurrent_builds must be 1 or 2')
         self.store=Store(config['state_dir'])
         self.root=Path(config['state_dir'])
         self.runtime=Runtime(config)
 
     def execute(self,row):
+        runtime=Runtime(self.config)
         job=row['id']; spec=json.loads(row['spec'])
         directory=self.root/'jobs'/job
         directory.mkdir(parents=True,exist_ok=True,mode=0o750)
@@ -62,15 +67,16 @@ class Worker:
              'TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE':'/run/sstack-build-docker/docker.sock',
              'SSTACK_MAVEN_WORKER':'1','MAVEN_SKIP_RC':'1',
              'MAVEN_SCHEDULER_PROGRESS_FILE':str(telemetry/'progress.json'),
-             **profile.get('environment',{}),**spec.get('environment',{})}
+             **profile.get('environment',{}),**spec.get('environment',{}),
+             'TESTCONTAINERS_RYUK_DISABLED':'false'}
         argv=['/usr/bin/nice','-n',str(spec['nice']),'/usr/local/bin/maven-schedule','run','--',*spec['argv']]
         log=directory/'maven.log'
         fd=os.open(log,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600); os.close(fd)
         started=None; reason=None; process=None
         metrics={}
         try:
-            self.runtime.clean()
-            self.runtime.reset_peak()
+            runtime.verify()
+            runtime.open_peak()
             with log.open('wb') as output:
                 process=subprocess.Popen(argv,cwd=child(workspace,spec['cwd']),env=env,
                                          stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.STDOUT,
@@ -79,9 +85,10 @@ class Worker:
                                          umask=spec['umask'])
                 while process.poll() is None:
                     status=self.store.get(row['owner'],job)
-                    scheduler=json.loads(subprocess.check_output(['/usr/local/bin/maven-schedule','status'],text=True,timeout=10))
-                    active=any(item['project']==str(child(workspace,spec['cwd'])) and item['owner']==account.pw_name
-                               for item in scheduler.get('running',[]))
+                    try:
+                        active=json.loads((telemetry/'progress.json').read_text()).get('state')=='running'
+                    except (OSError,ValueError):
+                        active=False
                     if active and started is None:
                         started=time.monotonic()
                         self.store.state(job,'running')
@@ -98,19 +105,18 @@ class Worker:
                     elif shutil.disk_usage(self.root).free < self.config.get('runtime_free_bytes',4*1024**3):
                         reason='failed'
                     if reason:
-                        self.runtime.stop(process); break
-                    self.runtime.inspect_containers()
-                    sample=self.runtime.measure()
+                        runtime.stop_process(process); break
+                    runtime.inspect_containers()
+                    sample=runtime.measure()
                     metrics['build_peak_bytes']=max(metrics.get('build_peak_bytes',0),sample['build_peak_bytes'])
                     metrics['build_limit_bytes']=sample['build_limit_bytes']
                     metrics['host_minimum_available_bytes']=min(metrics.get('host_minimum_available_bytes',sample['host_available_bytes']),sample['host_available_bytes'])
                     if sample['host_available_bytes']<2*1024**3:
-                        reason='failed'; self.runtime.stop(process); break
+                        reason='failed'; runtime.stop_process(process); break
                     time.sleep(1)
                 code=process.wait()
             self.store.state(job,'cleaning')
-            self.runtime.clean()
-            sample=self.runtime.measure()
+            sample=runtime.measure()
             metrics['build_peak_bytes']=max(metrics.get('build_peak_bytes',0),sample['build_peak_bytes'])
             metrics['build_limit_bytes']=sample['build_limit_bytes']
             if self.store.get(row['owner'],job)['cancelled']:
@@ -144,45 +150,94 @@ class Worker:
                        'maven_launcher_sha256':hashlib.sha256(Path(shutil.which('mvn',path=profile['path'])).read_bytes()).hexdigest()}
             result={'returncode':code,'source_changes':changed,'snapshot':spec['snapshot']['digest'],
                     'command_sha256':digest({'argv':spec['argv'],'environment':spec.get('environment',{})}),'toolchain_sha256':digest(toolchain),
-                    'cleanup_verified':True,'artifacts':artifacts,'resources':metrics,'test_counts':counts,'finished_at':time.time()}
-            atomic_json(directory/'result.json',result)
-            self.store.state(job,outcome,result)
+                    'cleanup_verified':False,'artifacts':artifacts,'resources':metrics,'test_counts':counts,'finished_at':time.time()}
+            return outcome,result
         except Exception as exc:
-            clean=False
-            try:
-                if process is not None and process.poll() is None:
-                    self.runtime.stop(process)
-                self.runtime.clean(); clean=True
-            except Exception:
-                pass
+            if process is not None and process.poll() is None:
+                try: runtime.stop_process(process)
+                except Exception: pass
             # Do not expose exception contents that can contain environment data.
-            self.store.state(job,'failed' if clean else 'cleanup_blocked',
-                             {'error_type':type(exc).__name__,
+            return 'failed', {'error_type':type(exc).__name__,
                               'reason':str(exc)[:200] if isinstance(exc,ValueError) else 'execution or artifact processing failed',
-                              'cleanup_verified':clean,'returncode':None,
-                              'artifacts':{'maven.log':hashlib.sha256(log.read_bytes()).hexdigest()} if log.exists() else {}})
+                              'cleanup_verified':False,'returncode':None,
+                              'artifacts':{'maven.log':hashlib.sha256(log.read_bytes()).hexdigest()} if log.exists() else {}}
         finally:
-            self.runtime.close_peak()
+            runtime.close_peak()
             shutil.rmtree(telemetry,ignore_errors=True)
+
+    def _execute_safely(self,row):
+        try:
+            return self.execute(row)
+        except Exception as exc:
+            return 'failed', {'error_type':type(exc).__name__,
+                              'reason':'execution setup failed','cleanup_verified':False,
+                              'returncode':None,'artifacts':{}}
+
+    def _finish_batch(self,completed):
+        cleaned=True
+        try:
+            deadline=time.monotonic()+30
+            while True:
+                try:
+                    self.runtime.clean()
+                    break
+                except (ValueError,OSError,subprocess.SubprocessError):
+                    if time.monotonic()>=deadline: raise
+                    time.sleep(1)
+        except Exception:
+            cleaned=False
+        for row,state,result in completed:
+            result['cleanup_verified']=cleaned
+            if not cleaned:
+                state='cleanup_blocked'
+            if result.get('artifacts'):
+                atomic_json(self.root/'jobs'/row['id']/'result.json',result)
+            self.store.state(row['id'],state,result)
+        if not cleaned:
+            raise RuntimeError('idle worker cleanup could not be verified; refusing more jobs')
 
     def run(self,stop=None):
         stop=stop or threading.Event()
         with (self.root/'worker.lock').open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            for row in self.store.recover():
-                try:
-                    deadline=time.monotonic()+30
-                    while True:
-                        try:
-                            self.runtime.clean(); break
-                        except (ValueError,OSError,subprocess.SubprocessError):
-                            if time.monotonic()>=deadline: raise
-                            time.sleep(1)
-                    self.store.state(row['id'],'interrupted',{'cleanup_verified':True,'returncode':None})
-                except Exception:
+            recovered=self.store.recover()
+            try:
+                deadline=time.monotonic()+30
+                while True:
+                    try:
+                        self.runtime.clean(); break
+                    except (ValueError,OSError,subprocess.SubprocessError):
+                        if time.monotonic()>=deadline: raise
+                        time.sleep(1)
+            except Exception:
+                for row in recovered:
                     self.store.state(row['id'],'cleanup_blocked',{'cleanup_verified':False,'returncode':None})
-            while not stop.is_set():
-                row=self.store.claim()
-                if row:
-                    self.execute(row)
-                stop.wait(1)
+                raise RuntimeError('startup cleanup could not be verified; refusing jobs')
+            else:
+                for row in recovered:
+                    self.store.state(row['id'],'interrupted',{'cleanup_verified':True,'returncode':None})
+            completed=[]
+            with ThreadPoolExecutor(max_workers=self.max_concurrent_builds) as pool:
+                active={}
+                while not stop.is_set() or active:
+                    while not stop.is_set() and len(active)<self.max_concurrent_builds:
+                        row=self.store.claim(self.max_concurrent_builds)
+                        if not row: break
+                        if not active and not completed:
+                            self.runtime.verify()
+                            self.runtime.reset_peak()
+                        active[pool.submit(self._execute_safely,row)]=row
+                    if active:
+                        done,_=wait(active,timeout=1,return_when=FIRST_COMPLETED)
+                        for future in done:
+                            row=active.pop(future)
+                            state,result=future.result()
+                            completed.append((row,state,result))
+                        continue
+                    if completed:
+                        self._finish_batch(completed)
+                        completed=[]
+                        continue
+                    stop.wait(1)
+            if completed:
+                self._finish_batch(completed)

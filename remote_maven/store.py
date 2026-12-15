@@ -113,13 +113,16 @@ class Store:
                                            (row['seq'],)).fetchone()[0] if row['state'] == 'queued' else None
             return value
 
-    def claim(self):
+    def claim(self, max_concurrent_jobs=1):
+        if type(max_concurrent_jobs) is not int or not 1 <= max_concurrent_jobs <= 2:
+            raise ValueError('max_concurrent_jobs must be 1 or 2')
         now = time.time()
         with self.transaction() as db:
             for row in db.execute("SELECT id FROM jobs WHERE state='queued' AND deadline<=?", (now,)).fetchall():
                 db.execute("UPDATE jobs SET state='queue_timed_out',updated=? WHERE id=?", (now, row['id']))
                 self._event(db, row['id'], 'queue_timed_out', now)
-            if db.execute("SELECT 1 FROM jobs WHERE state IN ('preparing','running','cleaning','cleanup_blocked')").fetchone():
+            active = db.execute("SELECT count(*) FROM jobs WHERE state IN ('preparing','running','cleaning','cleanup_blocked')").fetchone()[0]
+            if active >= max_concurrent_jobs:
                 return None
             row = db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY seq LIMIT 1").fetchone()
             if row is None:

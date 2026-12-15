@@ -44,6 +44,11 @@ class Runtime:
         self.peak=(root/'memory.peak').open('r+')
         self.peak.write('0'); self.peak.flush()
 
+    def open_peak(self):
+        root=Path('/sys/fs/cgroup')/self.group.lstrip('/')
+        self.close_peak()
+        self.peak=(root/'memory.peak').open('r')
+
     def close_peak(self):
         if self.peak is not None:
             self.peak.close(); self.peak=None
@@ -51,8 +56,15 @@ class Runtime:
     def clean(self):
         deadline=time.monotonic()+30
         group=self.verify()
-        # This endpoint is created exclusively for the single build worker.
-        # Never run these operations against the host's ordinary Docker socket.
+        # Callers must ensure the remote worker pool is idle before global
+        # cleanup. Never run these operations against the host Docker socket.
+        scheduler=self.command(['systemctl','show','maven-scheduler.service','--property=ControlGroup','--value'])
+        if not scheduler.startswith(group+'/'):
+            raise ValueError('Maven scheduler is outside the capped build slice')
+        scheduler_root=Path('/sys/fs/cgroup')/scheduler.lstrip('/')
+        for path in scheduler_root.glob('build-*'):
+            if 'populated 1' in (path/'cgroup.events').read_text():
+                raise ValueError('Maven descendants remain; refusing global container cleanup')
         ids=self.command(self.docker+['ps','-aq']).split()
         for cid in ids:
             if time.monotonic()>=deadline:
@@ -66,11 +78,7 @@ class Runtime:
                     break  # Ryuk can remove it between the list and stop calls.
         if self.command(self.docker+['ps','-aq']):
             raise ValueError('owned test containers remain')
-        scheduler=self.command(['systemctl','show','maven-scheduler.service','--property=ControlGroup','--value'])
-        if not scheduler.startswith(group+'/'):
-            raise ValueError('Maven scheduler is outside the capped build slice')
-        root=Path('/sys/fs/cgroup')/scheduler.lstrip('/')
-        for path in root.glob('build-*'):
+        for path in scheduler_root.glob('build-*'):
             if 'populated 1' in (path/'cgroup.events').read_text():
                 raise ValueError('Maven descendants remain; admission stays blocked')
 
@@ -94,11 +102,7 @@ class Runtime:
                 raise ValueError('test container is outside aggregate build budget')
 
     def stop(self,process):
-        process.terminate()
-        try:
-            process.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            process.kill(); process.wait(timeout=10)
+        self.stop_process(process)
         # Socket disconnect asks the scheduler to terminate its actual build.
         deadline=time.monotonic()+30
         while True:
@@ -108,3 +112,10 @@ class Runtime:
                 if time.monotonic()>=deadline:
                     raise
                 time.sleep(1)
+
+    def stop_process(self,process):
+        process.terminate()
+        try:
+            process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            process.kill(); process.wait(timeout=10)

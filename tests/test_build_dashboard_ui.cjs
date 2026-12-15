@@ -79,6 +79,17 @@ async function page(initial) {
     assert.deepEqual(first.errors, []);
     assert.deepEqual(reloaded.errors, []);
     process.stdout.write('PASS preparing, refresh, reload, cached observation, execution transition, frozen wait and finished clocks\n');
+    const secondJob = job({ id: 'b'.repeat(32), state: 'running', started: 3990 });
+    const concurrent = await page({ ...fixture(job({ state: 'running', started: 3980 })), active: [job({ state: 'running', started: 3980 }), secondJob] });
+    try {
+      assert.equal(concurrent.dom.window.document.querySelectorAll('#active .active-build').length, 2);
+      assert.match(concurrent.dom.window.document.querySelector('#active').textContent, /aaaaaaaaaaaa/);
+      assert.match(concurrent.dom.window.document.querySelector('#active').textContent, /bbbbbbbbbbbb/);
+      assert.match(concurrent.dom.window.document.querySelector('header p').textContent, /Up to two builds/);
+      process.stdout.write('PASS two concurrent builds render as separate active cards\n');
+    } finally {
+      concurrent.dom.window.close();
+    }
   } finally {
     first.dom.window.close();
     if (reloaded) reloaded.dom.window.close();

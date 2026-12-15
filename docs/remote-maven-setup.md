@@ -84,6 +84,36 @@ The scheduler uses a provisional 8 GiB admission threshold and a five-second
 healthy interval. That threshold is an admission policy, not a measured peak.
 Measure representative builds and containers before claiming calibration.
 
+Fresh server configuration sets `max_concurrent_builds` to 2 in both
+`/etc/sstack/remote-maven.json` and `/etc/maven-scheduler/config.json`. Each
+setting accepts only 1 or 2; keep the values aligned. Before admitting another
+build, the scheduler checks host and build-slice headroom after accounting for
+currently active work. The configured reserve remains 8 GiB for each admission;
+the resource monitor uses current usage rather than multiplying this threshold
+by the build count. Full Maven `verify` commands are admitted only when no other
+ordinary build is active and hold the slot exclusively. Emergency scheduler
+overrides still bypass admission checks.
+
+Testcontainers performs its normal cleanup by its per-JVM session. The remote
+worker does not run Docker-wide cleanup while any Maven job is active. It waits
+until the worker pool is idle, sweeps the dedicated build Docker endpoint for
+leftovers, and only then publishes terminal results with verified cleanup. If
+that sweep cannot be confirmed, jobs are marked `cleanup_blocked` and the
+worker stops accepting work until service recovery can verify cleanup.
+
+For an existing installation, preserve the other root-owned settings while
+adding `"max_concurrent_builds": 2` to both configuration files. Use 1 to
+restore sequential scheduling. After draining active jobs, restart both
+services together:
+
+```bash
+sudo systemctl stop remote-maven.service maven-scheduler.service
+sudo systemctl start maven-scheduler.service remote-maven.service
+```
+
+Confirm both services are active and inspect `maven-schedule status` before
+submitting concurrent checks.
+
 The dedicated host now has an explicitly requested 28 GiB hard limit, 26 GiB
 throttling threshold and 8 GiB swap allowance, with an active persistent host
 swapfile. These are host-specific overrides; the installer still uses the

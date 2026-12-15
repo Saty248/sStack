@@ -24,7 +24,7 @@ def configure():
             'submit_uids':[pwd.getpwnam('sstack-submit').pw_uid],'submit_gid':grp.getgrnam('sstack-submit').gr_gid,
             'build_user':'sstack-build','docker_host':'unix:///run/sstack-build-docker/docker.sock',
             'repositories':['https://github.com/skytradelinks/drones_columbus'],'callback_hosts':[],
-            'queue_seconds':21600,'runtime_seconds':5400,
+            'queue_seconds':21600,'runtime_seconds':5400,'max_concurrent_builds':2,
             'toolchains':{'java21':{'path':'/opt/sstack-maven/bin:/usr/bin:/bin',
                                   'java_home':'/usr/lib/jvm/java-21-openjdk-amd64',
                                   'maven_version':'3.9.12','java_version':'21'}}}
@@ -36,7 +36,8 @@ def configure():
     os.chown(state,0,grp.getgrnam('sstack-build').gr_gid)
     root=Path('/etc/maven-scheduler'); root.mkdir(mode=0o755,exist_ok=True)
     with (root/'config.json').open('x') as output:
-        json.dump({'min_available_bytes':8589934592,'cpu_checks':False,'healthy_seconds':5,'max_wait_seconds':21600},output)
+        json.dump({'min_available_bytes':8589934592,'cpu_checks':False,'healthy_seconds':5,
+                   'max_wait_seconds':21600,'max_concurrent_builds':2},output)
         output.write('\n')
     print('Initial configuration created. The 8 GiB admission threshold is provisional, not a measured build peak.')
     print('No service was started; verify toolchains, network ranges, and the host cgroup view before activation.')

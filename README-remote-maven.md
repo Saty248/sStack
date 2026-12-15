@@ -8,9 +8,11 @@ Deliver and DeliverV2 keep the originating T3 turn active while a single
 attached observer reconnects through temporary SSH failures. T3 Connect and a
 completion webhook are not required for this workflow.
 
-All clients share the VPS's persistent queue. The queue runs one build at a time
-and retains accepted work when a client disconnects. Each submission captures
-the current workspace, including eligible uncommitted files.
+All clients share the VPS's persistent queue. It can run up to two builds at
+once when measured resource headroom permits, and retains accepted work when a
+client disconnects. Full Maven `verify` commands reserve the scheduler
+exclusively. Each submission captures the current workspace, including eligible
+uncommitted files.
 The optional [Build room dashboard](build_dashboard/README.md) displays the
 shared queue and build progress in a browser through Cloudflare Tunnel.
 The dedicated VPS also has [guarded cache maintenance](docs/remote-maven-cache-maintenance.md)
@@ -203,8 +205,8 @@ sstack-maven result <job-id>
 ```
 
 When two clients have required checks to run, submit those checks from their
-own workspaces. Confirm that one job runs while the other waits in the same
-queue. A new client does not add another worker or increase the VPS memory cap.
+own workspaces. Both may run when the VPS has enough measured headroom. A new
+client does not exceed the two-build cap or increase the VPS memory limit.
 
 Record each client's source revision, submission key label, successful job ID,
 and cleanup outcome before using it for unattended delivery. A result for an
@@ -212,9 +214,9 @@ older source snapshot cannot approve later changes.
 
 ## Configure bounded module parallelism
 
-Queue concurrency and Maven reactor concurrency are separate. Keep one active
-queued job. Maven can run independent modules inside that job with a fixed thread count;
-dependent modules still wait for their prerequisites.
+Queue concurrency and Maven reactor concurrency are separate. The server caps
+queued builds at two, while Maven can also run independent modules inside each
+build with a fixed thread count; dependent modules still wait for prerequisites.
 
 The client defaults to two Maven reactor threads. Remote checks automatically
 receive `-T 2`, including calls from Git hooks and DeliverV2. The configuration
@@ -238,14 +240,22 @@ and permits an explicit fixed count of 3. Counts above 3, CPU-scaled counts, and
 duplicate thread options are rejected. Do not use `-T 1C`: the number of CPUs
 does not establish how many test JVMs and containers fit in RAM.
 
-The aggregate VPS memory limit remains in force. The last serial Columbus hook
+The aggregate VPS memory limit remains in force. Before each admission, the
+scheduler requires the configured minimum available memory after accounting for
+all current work. This is a headroom gate, not a peak
+prediction or a guarantee against exhausting the aggregate limit. Full `verify`
+commands run alone because their measured single-build peak is high. Unit,
+focused-test, compile, and package commands may share a slot when the headroom
+check passes.
+
+The last serial Columbus hook
 verification recorded an 18.7 GiB build-slice peak against a 23.5 GiB hard limit.
 That peak includes charged filesystem cache and is not Java heap usage alone.
 It does not forecast the peak of a parallel workload.
 
 The dedicated build VPS was subsequently updated to a 28 GiB hard limit and
-8 GiB swap, with a 26 GiB throttling threshold. The queue still runs one build
-at a time. See the [verified host update](docs/remote-maven-validation.md#dedicated-host-budget-update).
+8 GiB swap, with a 26 GiB throttling threshold. See the
+[verified host update](docs/remote-maven-validation.md#dedicated-host-budget-update).
 The earlier trial numbers below retain their original resource limits.
 
 Columbus's Vaadin 24.4.9 frontend goals declare `threadSafe=false`. A passing

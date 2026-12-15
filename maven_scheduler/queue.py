@@ -14,6 +14,7 @@ class Request:
     created: float
     deadline: float
     override: bool = False
+    exclusive: bool = False
     reason: str = 'queued'
     healthy_since: float | None = None
     started: float | None = None
@@ -21,22 +22,26 @@ class Request:
 
 class AdmissionQueue:
     """Serialize FIFO transitions; callers must prove cleanup before release."""
-    def __init__(self, max_wait, healthy_seconds, clock=time.monotonic):
+    def __init__(self, max_wait, healthy_seconds, clock=time.monotonic, max_concurrent_builds=1):
         if max_wait <= 0 or healthy_seconds <= 0:
             raise ValueError('wait and healthy interval must be positive')
+        if type(max_concurrent_builds) is not int or not 1 <= max_concurrent_builds <= 2:
+            raise ValueError('max_concurrent_builds must be 1 or 2')
         self.max_wait = max_wait
         self.healthy_seconds = healthy_seconds
+        self.max_concurrent_builds = max_concurrent_builds
         self.clock = clock
         self.lock = RLock()
         self.waiting = deque()
         self.running = {}
-        self.ordinary = None
+        self.ordinary = set()
         self.blocked = None
 
-    def submit(self, owner, project, override=False):
+    def submit(self, owner, project, override=False, exclusive=False):
         with self.lock:
             now = self.clock()
-            request = Request(uuid.uuid4().hex, owner, project, now, now + self.max_wait, override)
+            request = Request(uuid.uuid4().hex, owner, project, now, now + self.max_wait,
+                              override, exclusive)
             if override:
                 request.started = now
                 request.reason = 'emergency override'
@@ -66,9 +71,12 @@ class AdmissionQueue:
             if not self.waiting:
                 return None, expired
             head = self.waiting[0]
-            if self.blocked or self.ordinary is not None:
+            active_exclusive = any(self.running[request_id].exclusive for request_id in self.ordinary)
+            exclusive_wait = (head.exclusive and bool(self.ordinary)) or active_exclusive
+            if self.blocked or exclusive_wait or (not head.exclusive and len(self.ordinary) >= self.max_concurrent_builds):
                 head.healthy_since = None
-                head.reason = self.blocked or 'another build is running'
+                head.reason = self.blocked or ('waiting for exclusive build slot' if exclusive_wait
+                                                else 'build concurrency limit reached')
                 return None, expired
             try:
                 healthy, reason = measurement()
@@ -93,7 +101,7 @@ class AdmissionQueue:
             self.waiting.popleft()
             head.started = now
             head.reason = 'running'
-            self.ordinary = head.id
+            self.ordinary.add(head.id)
             self.running[head.id] = head
             return head.id, expired
 
@@ -105,15 +113,14 @@ class AdmissionQueue:
                 self.blocked = 'cleanup uncertain; administrator investigation required'
                 return
             del self.running[request_id]
-            if self.ordinary == request_id:
-                self.ordinary = None
+            self.ordinary.discard(request_id)
 
     def status(self):
         with self.lock:
             now = self.clock()
             def view(r):
                 return {'id': r.id, 'owner': r.owner, 'project': r.project,
-                        'command': 'Maven', 'override': r.override,
+                        'command': 'Maven', 'override': r.override, 'exclusive': r.exclusive,
                         'reason': r.reason, 'elapsed_seconds': max(0, now - r.created),
                         'remaining_seconds': max(0, r.deadline - now) if r.started is None else None}
             return {'blocked': self.blocked,

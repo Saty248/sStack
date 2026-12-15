@@ -74,7 +74,8 @@ def main(argv=None):
                                   config['max_wait_seconds'], config['healthy_seconds'],
                                   clock=time.monotonic, cpu_checks=config.get('cpu_checks', True),
                                   memory_mode=config.get('memory_mode', 'fixed'),
-                                  dynamic_memory_capacity_bytes=config.get('dynamic_memory_capacity_bytes'))
+                                  dynamic_memory_capacity_bytes=config.get('dynamic_memory_capacity_bytes'),
+                                  max_concurrent_builds=config.get('max_concurrent_builds', 1))
         listener = bind_socket(args.socket, group)
         if config.get('memory_mode') == 'dynamic':
             print('WARNING: dynamic memory headroom is an estimate; provider expansion is not guaranteed.', file=sys.stderr, flush=True)

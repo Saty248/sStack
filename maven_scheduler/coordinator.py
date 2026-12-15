@@ -11,13 +11,13 @@ from .queue import AdmissionQueue
 
 
 class Coordinator:
-    def __init__(self, groups, measurement, max_wait, healthy_seconds, *, clock, launcher=launch, view_validator=validate_host_view, cpu_checks=True, memory_mode="fixed", dynamic_memory_capacity_bytes=None):
+    def __init__(self, groups, measurement, max_wait, healthy_seconds, *, clock, launcher=launch, view_validator=validate_host_view, cpu_checks=True, memory_mode="fixed", dynamic_memory_capacity_bytes=None, max_concurrent_builds=1):
         self.groups = groups
         self.measurement = measurement
         self.cpu_checks = cpu_checks
         self.memory_mode = memory_mode
         self.dynamic_memory_capacity_bytes = dynamic_memory_capacity_bytes
-        self.queue = AdmissionQueue(max_wait, healthy_seconds, clock)
+        self.queue = AdmissionQueue(max_wait, healthy_seconds, clock, max_concurrent_builds)
         self.launcher = launcher
         self.pending = {}
         self.processes = {}
@@ -31,7 +31,8 @@ class Coordinator:
     def submit(self, owner, project, uid, argv, env, *, nice, umask, stdin=None, stdout=None, stderr=None,
                override=False):
         with self.lock:
-            request_id = self.queue.submit(owner, project, override=override)
+            exclusive = 'verify' in argv
+            request_id = self.queue.submit(owner, project, override=override, exclusive=exclusive)
             self.pending[request_id] = (uid, project, argv, env, nice, umask, stdin, stdout, stderr)
             if override:
                 self._launch(request_id)
@@ -81,7 +82,7 @@ class Coordinator:
             return True
 
     def tick(self):
-        """Reap verified-empty builds, expire requests, then admit at most one."""
+        """Reap verified-empty builds, expire requests, then fill available slots."""
         with self.lock:
             for request_id, process in list(self.processes.items()):
                 if process.poll() is None:
@@ -96,7 +97,10 @@ class Coordinator:
                 self.queue.release(request_id, True)
                 self._record(request_id, {'state': 'finished', 'returncode': process.returncode})
                 del self.processes[request_id]
-            admitted, expired = self.queue.advance(self.measurement)
+            active_builds = len(self.queue.ordinary) + 1
+            measurement = (self.measurement.for_active_builds(active_builds)
+                           if hasattr(self.measurement, 'for_active_builds') else self.measurement)
+            admitted, expired = self.queue.advance(measurement)
             for request_id in expired:
                 self.pending.pop(request_id, None)
                 self._record(request_id, {'state': 'timed_out'})
@@ -125,6 +129,7 @@ class Coordinator:
     def status(self):
         with self.lock:
             status = self.queue.status()
+            status['max_concurrent_builds'] = self.queue.max_concurrent_builds
             status['cpu_checks'] = self.cpu_checks
             status['memory_mode'] = self.memory_mode
             if self.memory_mode == 'dynamic':

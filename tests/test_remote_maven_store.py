@@ -23,6 +23,14 @@ class DurableQueueTests(unittest.TestCase):
         self.store.state(jobs[0], 'passed', {'returncode':0})
         self.assertEqual(Store(self.store.root).claim()['id'], jobs[1])
 
+    def test_claim_respects_two_job_limit(self):
+        jobs = [self.store.submit('alice', self.request(str(i)))[0] for i in range(3)]
+        self.assertEqual(self.store.claim(max_concurrent_jobs=2)['id'], jobs[0])
+        self.assertEqual(self.store.claim(max_concurrent_jobs=2)['id'], jobs[1])
+        self.assertIsNone(self.store.claim(max_concurrent_jobs=2))
+        self.store.state(jobs[0], 'passed', {'returncode':0})
+        self.assertEqual(self.store.claim(max_concurrent_jobs=2)['id'], jobs[2])
+
     def test_retried_submission_and_payload_conflict(self):
         first, created = self.store.submit('alice', self.request('retry'))
         self.assertTrue(created)

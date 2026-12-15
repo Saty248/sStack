@@ -55,8 +55,11 @@ excluded from source-change patches. Every captured input is still compared,
 including a tracked baseline inside an ignored directory. Changing ignore rules
 during the build cannot hide new source changes.
 
-The worker keeps the reset `memory.peak` descriptor open for each attempt.
-Opening a new descriptor reads the slice's lifetime peak instead of that
+Resource measurements use the shared build slice. When jobs overlap, a job's
+reported `build_peak_bytes` can include memory used by its sibling; treat it as
+the slice peak observed during that job, not an isolated per-job measurement.
+The worker keeps a reset `memory.peak` descriptor open for each attempt because
+opening a new descriptor reads the slice's lifetime peak instead of the
 attempt's peak, as described by the [kernel's memory controller documentation](https://docs.kernel.org/admin-guide/cgroup-v2.html#memory).
 
 Download named artifacts through the authenticated client:

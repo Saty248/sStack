@@ -84,6 +84,34 @@ class QueueTests(unittest.TestCase):
         self.now = 3
         self.assertIsNone(self.q.advance(lambda: ('yes', 'healthy'))[0])
 
+    def test_configured_two_build_limit_and_exclusive_request(self):
+        queue = AdmissionQueue(20, 1, lambda: self.now, max_concurrent_builds=2)
+        first = queue.submit('alice', '/a')
+        second = queue.submit('bob', '/b')
+        third = queue.submit('carol', '/c')
+        exclusive = queue.submit('dave', '/d', exclusive=True)
+        healthy = lambda: (True, 'healthy')
+        queue.advance(healthy)
+        self.now = 1
+        self.assertEqual(queue.advance(healthy)[0], first)
+        queue.advance(healthy)
+        self.now = 2
+        self.assertEqual(queue.advance(healthy)[0], second)
+        self.assertEqual(len(queue.status()['running']), 2)
+        self.assertIsNone(queue.advance(healthy)[0])
+        queue.release(first, True)
+        queue.advance(healthy)
+        self.now = 3
+        self.assertEqual(queue.advance(healthy)[0], third)
+        self.assertIsNone(queue.advance(healthy)[0])
+        queue.release(second, True)
+        queue.release(third, True)
+        queue.advance(healthy)
+        self.now = 3
+        self.assertIsNone(queue.advance(healthy)[0])
+        self.now = 4
+        self.assertEqual(queue.advance(healthy)[0], exclusive)
+
     def test_measurement_exception_fails_closed(self):
         self.q.submit('alice', '/a')
         def fail():

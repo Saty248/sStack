@@ -61,6 +61,8 @@ class DockerContainmentTests(unittest.TestCase):
             return 'already-reaped' if seen==1 else ''
         runtime.command=command
         runtime.clean()
-        runtime.command=lambda args,timeout=30: (_ for _ in ()).throw(subprocess.CalledProcessError(1,args)) if 'stop' in args else 'not-reaped'
+        runtime.command=lambda args,timeout=30: ('/sstack.slice/sstack-builds.slice/maven-scheduler.service'
+            if args[0]=='systemctl' else
+            (_ for _ in ()).throw(subprocess.CalledProcessError(1,args)) if 'stop' in args else 'not-reaped')
         with self.assertRaisesRegex(ValueError,'cleanup failed'):
             runtime.clean()

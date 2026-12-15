@@ -31,7 +31,8 @@ def publish_progress(path, state, request_id=None, item=None):
         value['request_id'] = request_id
     if item is not None:
         reason = item.get('reason', '')
-        if reason == 'another build is running':
+        if reason in ('another build is running', 'build concurrency limit reached',
+                      'waiting for exclusive build slot'):
             value['wait_reason'] = 'another_build'
         elif reason == 'waiting for sustained healthy resources':
             value['wait_reason'] = 'healthy_interval'
