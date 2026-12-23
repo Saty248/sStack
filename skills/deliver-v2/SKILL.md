@@ -185,12 +185,18 @@ publication, not upstream worker PR defaults or Shipping. Immediately link every
 created/pushed PR to T3, then `track-pr`. Follow
 [PR operations](references/pr-operations.md).
 
-The parent owns requested T3 event maintenance. Read actual PR state first on
-every wake. CI/comments/conflicts return through poteto repair and the same
-Columbus gate before another validated push. Ready requires fresh current-head
-evidence and stays monitored. End the turn while waiting; no competing Poteto
-watcher, polling loop or delegated watch. Do not request, trigger or wait for Kody.
-Do not change repository automation to enforce that preference.
+PR delivery includes T3 event maintenance by default unless the user explicitly
+opts out. The parent owns the watch: after publication and actionable work,
+call `watch_pull_request` and end the turn while waiting. Read actual PR state
+first on every wake. Handle Cursor automation findings as described in PR
+operations; a cancelled check alone is not a failure or cause for a code fix.
+Actionable findings and conflicts return through poteto repair and the same
+Columbus gate before another validated push. After a repair push, link the PR
+as the next call; the existing T3 watch persists across pushes and wakes. Follow
+the host watch instructions before waiting. Ready requires fresh current-head
+evidence and stays monitored. No competing Poteto watcher,
+polling loop or delegated watch. Do not request, trigger or wait for Kody. Do not
+change repository automation to enforce that preference.
 
 Only a fresh merge/closure observation completes PR maintenance. Stop the watch
 then, or on explicit stop/handoff. Merge, draft-state changes, deployment,
