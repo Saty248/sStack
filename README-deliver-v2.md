@@ -53,6 +53,7 @@ Evidence is tied to the change through its `git patch-id`. Other people merging 
 | --- | --- |
 | Your model and effort choices | [Models](skills/deliver-v2/SKILL.md#models) |
 | Which side wins a conflict | [Overrides](skills/deliver-v2/SKILL.md#where-columbus-overrides-pstack) |
+| How pstack's Cursor steps run in Codex, Claude or T3 | [Cursor to your tool](skills/deliver-v2/SKILL.md#cursor-to-your-tool) |
 | PR watching, comments and Cursor's review | [PR operations](skills/deliver-v2/references/pr-operations.md) |
 | Jam, Sentry, Coolify and database evidence | [Incidents](skills/deliver-v2/references/incidents.md) |
 

@@ -56,6 +56,30 @@ watched PR or a running delegate is a normal end of turn.
 | Notes and logs | `/tmp`, `decisions.tsv` | The plan file |
 | Models | pstack's list | The table under Models |
 
+## Cursor to your tool
+
+pstack is written for Cursor. Keep each skill's method and swap the tool:
+
+| pstack says | Codex | Claude Code | T3, when needed |
+| --- | --- | --- | --- |
+| `Task`, `generalPurpose` | `spawn_agent`, without this chat's history | `Agent` | `delegate_task` for another provider, other settings or a separate checkout |
+| `environment: "cloud"`, `run_in_background` | Native agent, then wait | Foreground `Agent` | `delegate_task`; `isolation: "worktree"` for its own checkout |
+| `poteto-agent`, `comment-sicko` | Ordinary agent, told to read the role file | Same | Same |
+| Todo list | `update_plan` | Its task list | |
+| `AskQuestion` | Ask in chat | `AskUserQuestion` | |
+| `/loop` | | | PR watch, or `schedule_task` if the user asked for one |
+| `agent-transcripts` | `~/.codex/sessions` | `~/.claude/projects` | Thread search |
+
+- The role files are [poteto-agent](../deliver/vendor/pstack/agents/poteto-agent.md)
+  and [comment-sicko](../deliver/vendor/pstack/agents/comment-sicko.md). Ignore the
+  model and background settings at the top of them.
+- A pstack skill name means the copy in
+  [pstack's skills folder](../deliver/vendor/pstack/skills/). A global skill can have
+  the same name, as `architect` does. Do not use that one.
+- Stay within the host's limit on parallel agents. Drop a panel seat you cannot
+  fill and say so. Never call a single-vendor panel mixed.
+- If a step has no equivalent here, say so. Never report it as done.
+
 ## Steps
 
 ### 1. Plan
