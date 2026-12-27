@@ -1,203 +1,174 @@
 ---
 name: deliver-v2
-description: "Run new Columbus features, fixes, refactors and performance tasks through full poteto-mode with confirmed models, automatic incident evidence and project approval/review/PR gates. Resume V1 deliver checkpoints with deliver."
+description: "Run Columbus features, fixes, refactors and performance work in poteto-mode under Columbus's plan, review and PR rules, through to a watched PR. Use for new Columbus coding tasks and to continue ones already started. Resume V1 deliver checkpoints with deliver."
 ---
 
 # DeliverV2
 
-Configure the run, let full poteto-mode drive engineering, then enforce the
-Columbus completion/publication gate. The same main agent owns all phases, one
-canonical project plan and one V2 checkpoint. Poteto-mode is an execution policy,
-not another manager or a background service. Keep the workflow package outside
-Columbus. Resolve this skill's real path before reading sibling resources.
+Poteto-mode does the engineering. Columbus decides what must be true before code
+is written, reviewed and published. Where they disagree, Columbus wins.
 
-## Request intent and continuation
+You, the main agent, own the task from start to finish. The plan file, git and
+the PR hold all the state. There is no checkpoint, receipt or state directory.
 
-An explanation or code-trace question is read-only unless the user requests a
-change. Answer that question without inventing an implementation task. For a
-change request, PR delivery is the default and includes the whole loop below; honor an explicit local-only or no-PR request.
-Use `init --intent plan-only` only when planning alone was requested.
+## Endpoint
 
-After the user confirms scope and models, continue through implementation,
-author cleanup, behavior proof, selected checks, fresh project reviews, repairs
-and the requested endpoint. A passing focused test is an intermediate result.
-Do not end with "verification/review remains outstanding" when those phases can
-run. Do not wait for another "finish" or a repeated slash command. Use `next`
-after each phase and `handoff` before an ordinary final response. A rejected
-handoff means perform its next action. Genuine human decisions and evidenced
-blockers remain valid stops; do not weaken gates to avoid them.
+| Request | Stop after |
+| --- | --- |
+| A question or explanation | The answer. Change nothing. |
+| A plan only | Step 1 |
+| Local only, or no PR | Step 5 |
+| Anything else that changes code | Step 7: the PR is merged or closed |
 
-Keep an existing V2 task on V2 when the user says "continue" or "finish". An
-explicit request to switch coordinators is a new instruction, not an automatic
-state migration. The checkpoint is a recorder/gate, not a host end-turn hook.
+Keep going until the endpoint. Stop early only for plan approval, a decision only
+the user can make, or a blocker you can name with evidence. A check, proof or
+review you can still run is your next step, not a reason to stop. Waiting on a
+watched PR or a running delegate is a normal end of turn.
 
-## Bootstrap the run
+## Before step 1
 
-1. Identify the actual checkout, branch, existing changes and requested endpoint.
-   Read applicable `AGENTS.md`, `.ai/workflow/SKILL.md` and the project sources in
-   [routing](references/routing.md). Columbus policy applies throughout the task.
-   Preserve user work. Missing mandatory project procedures are blockers.
-2. **Before any child starts, resolve its models from the user’s explicit choices and available capabilities.**
-   Follow [models](references/models.md). Confirm actual available providers,
-   models, effort, panels and concurrency. Honor choices already supplied for
-   this run. The user’s persistent model preferences count as choices; ask only for roles not specified or when a choice is unavailable. No silent substitution or
-   effort adjustment outside the confirmed map.
-3. Select plan-only, local, requested PR delivery, or resume. PR is the default
-   endpoint. For a new PR, use the repository's current default branch unless
-   the user specifies another base. Refresh origin's default-branch reference,
-   pass that branch explicitly to the project PR wrapper, and bind the checkpoint
-   to the same base. Preserve an existing PR's target unless retargeting is
-   requested. Create/reuse the canonical Columbus draft plan; initialize/read the
-   V2 checkpoint. Record the actual model-answer reference. Use the
-   [checkpoint reference](references/evidence.md) for commands. The plan must
-   include the complete delivery bar, not just editing and one focused test.
-4. Run `bootstrap --playbook <name>` after model confirmation with enough tool
-   output capacity to read it in full. This prints the adapter, complete upstream
-   mode, selected playbook and confirmed task context. Consume that output in
-   the agent context. `cat > file`, `> /dev/null` and a hash/profile alone do not
-   load instructions. If output truncates, read the missing ranges before work.
-   Refresh after scope/model/base changes with `--incremental` only when the
-   full instructions remain in this same model context. Use full bootstrap for a
-   fresh or compacted context or changed policy. Do not repeat it in unchanged
-   context. `profile` is
-   optional derived context, not an activation or completion receipt.
-5. On resume, refresh live project/PR state and run `resume`; reuse the saved
-   model map unless the user changes it or a choice is unavailable. A V1 checkpoint is not a V2 checkpoint. Existing
-   V2 receipts from the old execution policy need renewed evidence; do not rewrite
-   their history. Keep a single PR-watch owner.
+1. Work in the task's own checkout and keep changes that were already there.
+   Fetch origin. New work branches from the base, `origin/dev` unless the user
+   names another. An existing PR keeps its base.
+2. From that checkout, read the `AGENTS.md` chain and `.ai/workflow/SKILL.md`.
+   An old checkout has old rules, so read them again after you branch.
+3. Read all of [poteto-mode](../deliver/vendor/pstack/skills/poteto-mode/SKILL.md),
+   then the playbook it picks and each skill or principle you apply. Do not run
+   Columbus's `implement` skill or a second autopilot on top of it.
+4. If the task supplies a Jam, Sentry, Coolify or database target, read
+   [incidents](references/incidents.md).
 
-Read [incident intake](references/incidents.md) for supplied Jam/Sentry targets
-and relevant Coolify/DB evidence. Route the packaged readers automatically for
-the authorized task. Correlate sources and retain access gaps. Credentials stay
-with the parent; workers receive only needed redacted evidence.
+## Where Columbus overrides pstack
 
-## Execute full poteto-mode
+| Topic | pstack default | Do this |
+| --- | --- | --- |
+| Starting code | Proceed when reversible | Wait for the approved plan. `laanc/` edits also need the exact diff confirmed. |
+| Lookups | `how`, swarm workers | Start with `repository-investigator`, as root `AGENTS.md` requires |
+| Worker's bar | Only what the kickoff states | State the Columbus bar in the kickoff (step 2) |
+| Review findings | Only run-proven ones count | Any `BLOCKING` from a Columbus reviewer counts. The run-proven rule applies only inside `interrogate`. |
+| `/deslop`, `control-ui`, `control-cli` | Cursor plugins | Use Columbus `code-review`, `ponytail-review` and the plan's test surface. Never say the Cursor command ran. |
+| `no-comments` | Deletes almost every comment | Keep `ponytail:` markers and comments a project rule requires |
+| Heavy builds | Run directly | `scripts/build_slot.sh -- <command>`. Never wait for free RAM. |
+| Updating a branch | Rebase, `--force-with-lease` | Merge the base. Force-push is blocked. |
+| Commits | `wip:` on pause | The push hook rejects WIP, fixup and squash subjects |
+| Opening a PR | `gh pr create`, early, own template | `create-pr` after review, with its wrapper and body |
+| Watching and merging | Watch scripts; agent may merge | T3 watch. Never merge, enable auto-merge or deploy unless asked. |
+| Notes and logs | `/tmp`, `decisions.tsv` | The plan file |
+| Models | pstack's list | The table under Models |
 
-Read [the execution adapter](references/poteto-execution.md) first to establish
-the explicit overrides, then read the full upstream
-[poteto-mode](../deliver/vendor/pstack/skills/poteto-mode/SKILL.md). Apply that
-mode under the adapter for investigation, design, implementation and repairs.
-Poteto-mode chooses its playbook and supporting skills; do not run a parallel
-V2 leaf-skill dispatcher or invoke a second full autopilot.
+## Steps
 
-The mandatory bootstrap displays these sources together; do not replace it
-with silent file reads. Follow the selected playbook's delegation requirement,
-including a code-writing owner when required. Do not silently implement in the
-parent instead. Register `work-start` before the implementation, no-comments
-cleanup and verifier agents, then record their unchanged reports with `work`.
-Use the confirmed role/model and actual host execution reference. Read
-[execution receipts](references/evidence.md#execution-workers-and-continuation).
+### 1. Plan
 
-Use its goal-first style, applicable principles, prototype/design triggers,
-Swarm/Arena/Interrogate methods, author quality checks and actual behavior proof.
-Read selected upstream procedures and role prompts rather than copying their
-algorithms into V2. Translate their tools/models through the confirmed profile
-and [host rules](references/models.md#host-execution).
+Investigate, then write `.ai/specs/plan-<task>.md` with the Columbus `plan`
+skill. Name the behavior proof you will run. Show the user the plan and wait.
+Approval already given for this scope counts. Record it under the title as
+`Approved: <date>, <scope>`, so a later session can see it.
 
-The mode must produce the Columbus plan and obtain its actual approval before
-code. Existing approval of this scope counts. Plan-only stops after the plan;
-approval alone does not expand that endpoint. Preserve module/protected-edit
-requirements, including exact-diff approval when applicable. Material changes
-return to approval; in-scope changes require a dated plan amendment before code.
+If scope, files or approach change later, add a dated `## Amendments` entry
+before more code. Ask again only when the scope itself changes.
 
-For a configured Columbus remote profile, follow the
-[remote Maven procedure](../deliver/references/remote-maven.md). Checkpoint `run`
-routes direct Maven checks to the VPS and records remote result manifests.
-The global startup bridge also covers explicit `./mvnw` calls inside hooks and
-workers. Source formatting stays local. Keep the originating T3 turn active on
-one retained command session until the observer returns a terminal result. Do not
-register a T3 Connect callback or start duplicate observers for build completion.
-When Columbus frontend checks need missing Vaadin-generated routes, run the
-project's documented package prerequisite through the remote bridge with
-`SSTACK_MAVEN_RESTORE_VAADIN=1`. The successful result must restore its generated
-frontend artifact to this unchanged checkout before the local hook runs. A
-missing artifact or conflict is a failure; do not fabricate files or bypass hooks.
+### 2. Build
 
-Without a registered remote profile, local Maven work uses the host
-`maven-schedule`. Checkpoint `run` wraps direct `mvn`/`./mvnw`. For a real scheduler
-wrapper, use `--scheduler-wrapper` only for the default timeout exemption;
-explicit `--timeout` still applies. A missing/failed scheduler is a blocker, not
-permission to bypass it or use emergency override. Project `verify` owns checks.
+Follow the playbook. It delegates code-writing to a worker; docs-only work needs
+none. Start each worker's kickoff with:
 
-Use resumable command sessions with an initial yield of 1–10 seconds and one
-short wait per tool call, at most 10 seconds. Return control to the main agent
-between waits; do not await an entire queue/build inside one tool script. While
-queued, give a brief update every 30–60 seconds and answer user steering before
-waiting again. Keep the command monitored rather than detaching it. Checkpoint
-`run` emits safe progress on stderr and keeps raw logs private; `status` stays
-readable during execution. Read [command monitoring](references/evidence.md#live-progress-and-responsive-waits).
+```text
+Read <absolute poteto-mode folder>/worker.md before anything else.
+Full mode: <absolute path to poteto-mode SKILL.md>
+Goal: <the user's goal>
+Task: <files, data shape, what done looks like>
+Bar: the approved plan at <path>, the AGENTS.md chain for these files, and <the
+checks this worker must pass>. Do not push, open a PR or start a watch.
+```
 
-Record actual commands/proofs, task-type completion evidence and owning docs.
-Apply the adapter's declared host hooks for Cursor-only commands. Do not claim
-an unavailable `/deslop`, control tool, role type or model was used. An absent
-required behavior-proof facility blocks that proof. The mode's engineering
-handoff means ready for the project gate, not permission to publish.
+Read the diff yourself. The worker's summary is not evidence.
 
-## Columbus review and repair gate
+### 3. Prove
 
-Classify the final current scope using the checkout's review policy. Select local
-checks by task and risk, run the author checks and obtain the independent review
-packet. For the current Columbus policy, the actual wrapper push runs selected
-non-Maven hook checks; do not rehearse the hook or make a verification push.
-Record its actual output after the push, and keep applicable CI checks outstanding
-until observed. Local Maven is risk-selected; do not run it merely to open a PR.
-At the audited policy, S1+ requires a fresh adversarial reviewer with a separate
-Ponytail/debt/scaling report; S2+ adds a separate fresh security reviewer. Read
-the live policy for current tiers, exemptions, floors and exact report format.
+Run the behavior proof from the plan on the real surface, and the checks
+Columbus `verify` selects for the risk. Compiling is not proof. For a bug, show
+the reproduction failing before the fix and passing after it. Write the commands
+and results in the plan's `## Verification Results`.
 
-Canonical reviewers run outside the poteto execution-worker profile. Start them
-fresh without author history and pass only the briefing permitted by Columbus.
-Register a new `review-start` kickoff before each launch, use the confirmed
-review model, record the actual host execution reference and preserve reports
-unchanged. Author checks, Arena judges, Comment Sicko and optional Interrogate
-do not satisfy these independent roles. Keep valid policy/security findings even
-when they have no executable reproduction. E2E impact is not an executed E2E test.
+### 4. Clean up
 
-Launch all required reviewers on the same unchanged artifact where possible.
-Collect and record every available report before recording findings or editing:
-the first recorded blocking finding advances the review round. If one reviewer
-is unavailable or cannot finish, record that limitation and handle actionable
-findings without waiting indefinitely; never treat a missing report as a pass.
-Fix the collected blocking findings together when in scope, then obtain the
-fresh reviews required by current Columbus policy.
+Run the Columbus author checks and pstack `no-comments` over the diff. Update the
+owning spec if behavior changed. Rerun the proof if the cleanup changed code.
+Commit on the task's branch. The reviewers should see finished code.
 
-For actionable findings, record ID/severity/source and amend the canonical plan
-before repair. Re-enter poteto-mode under the same adapter to fix the cause in
-scope. Record dispositions, rerun affected proof/checks and obtain new required
-Columbus reviewers for the final artifact. Changed code/policy invalidates old
-receipts. Only the applicable authority can accept a blocking residual risk.
+### 5. Review
 
-Apply attack-the-premise after repeated failures. After three unsuccessful
-repairs of the same cause without new actionable evidence, record the blocker
-and request direction. Never weaken checks or manufacture a clean packet.
+Classify with `scripts/review-gate.sh <base>` and follow
+`.ai/specs/engineering-review-policy.md` for that tier. Start each required
+reviewer fresh through the project's own launcher. Give it only the range, tier,
+floor and top callers: no `worker.md`, no poteto-mode, no author notes. Copy the
+reports unchanged into `## Review packet`, with the reviewed range and patch-id.
 
-## Finish at the requested endpoint
+Collect every report before you fix anything, then fix the blocking findings
+together: amend the plan, repeat steps 2 to 4 for the fix, and get new
+reviewers. When two fixes built on the same assumption fail, apply
+`principle-attack-the-premise` before a third. If the third fails too, bring what
+you know to the user.
 
-Run checkpoint `next`, satisfy its remaining items, then `gate` and the personal
-finish assessment on current evidence. For local work, record `local-complete`,
-run `handoff` and hand back results. No PR or watch. For a genuine blocker, use
-`block --reason <specific-blocker> --evidence-ref <actual-tool-or-decision-ref>`
-and report the uncompleted items. Merely not having run them is not a blocker.
+`interrogate` is an optional extra for a contested or risky design. It never
+replaces a required reviewer.
 
-For PR delivery, complete Columbus `create-pr`'s final classification,
-fresh reviews, E2E impact and checked packet. Its wrapper and template own
-publication, not upstream worker PR defaults or Shipping. Immediately link every
-created/pushed PR to T3, then `track-pr`. Follow
-[PR operations](references/pr-operations.md).
+### 6. Publish
 
-PR delivery includes T3 event maintenance by default unless the user explicitly
-opts out. The parent owns the watch: after publication and actionable work,
-call `watch_pull_request` and end the turn while waiting. Read actual PR state
-first on every wake. Handle Cursor automation findings as described in PR
-operations; a cancelled check alone is not a failure or cause for a code fix.
-Actionable findings and conflicts return through poteto repair and the same
-Columbus gate before another validated push. After a repair push, link the PR
-as the next call; the existing T3 watch persists across pushes and wakes. Follow
-the host watch instructions before waiting. Ready requires fresh current-head
-evidence and stays monitored. No competing Poteto watcher,
-polling loop or delegated watch. Do not request, trigger or wait for Kody. Do not
-change repository automation to enforce that preference.
+Follow Columbus `create-pr` through its wrapper, including the evidence its
+approval policy asks for. The push runs the hook checks, so do not rehearse
+them. Then read [PR operations](references/pr-operations.md): link the PR as the
+next call, and watch it.
 
-Only a fresh merge/closure observation completes PR maintenance. Stop the watch
-then, or on explicit stop/handoff. Merge, draft-state changes, deployment,
-incident comments and administrative actions retain their own authorization.
+### 7. Maintain
+
+Handle each wake as PR operations describes. The task ends when a fresh read
+shows the PR merged or closed, or the user stops it.
+
+## When evidence goes stale
+
+Evidence belongs to the change, not to the tip of the base branch. Commit, then
+take the change's id. The plan is left out because recording results edits it:
+
+```bash
+git diff origin/<base>...HEAD -- . ':(exclude).ai/specs/plan-*.md' | git patch-id --verbatim
+```
+
+| What happened | Redo |
+| --- | --- |
+| The base moved, or you merged it, and the id is the same | Nothing. If the base changed code this change calls, rerun the affected checks. |
+| Code changed | The proof and checks it affects |
+| Production code changed after review, or a `BLOCKING` finding was fixed | Also the required reviewers, on the new range |
+| Tests, docs or formatting changed after review | Say so in the PR body |
+
+The live policy wins when it asks for more. Above 50 changed paths, any range
+change restarts the review.
+
+## Models
+
+These are the user's standing choices. A choice made for the task wins.
+
+| Job | Model | Effort |
+| --- | --- | --- |
+| Implementation, comment cleanup | Luna | low |
+| Adversarial, security, interrogate | Luna | medium |
+| Repository lookups | The project launcher's | The launcher's |
+| Anything else | This chat's model | This chat's |
+
+- Find the exact model and provider with the host's own tools. If Luna is not
+  available, say so and ask. Never swap it silently.
+- If a project launcher fixes a reviewer's effort, use the launcher's and name it
+  in the report. That is not a blocker.
+- Arena needs candidate models and a judge from another vendor. Ask before you
+  run one.
+- Follow the host's rules for native agents and `delegate_task`. A re-review is
+  always a new agent. Check that it can see the change, including anything not
+  committed. Children never publish or watch.
+
+## Resume
+
+Read the plan, `git log` and `git status` against the base, and the PR if there is
+one. Continue from the first unfinished step. Do not redo finished work or ask
+for an approval the plan already records. Ignore old files under
+`~/.local/state/agent-workflows-v2`; nothing reads them now.

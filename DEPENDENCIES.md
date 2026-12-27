@@ -30,25 +30,11 @@ the pinned bundle without network access. Refresh it explicitly with
 diff, and run the checks documented in the README. No upstream hooks, scripts,
 automations, or global model setup are activated by installation.
 
-DeliverV2 uses this same pinned bundle, with its host/model adaptations in
-`skills/deliver-v2/references/poteto-execution.md` and `models.md`. The same parent
-applies full poteto-mode after bootstrap; upstream chooses playbooks/helpers,
-while Columbus policy and V2's evidence/review/publication gates remain binding.
-Canonical project reviewers do not inherit the mode's worker persona.
-It depends on Deliver's checkpoint file utilities,
-the bundled personal methods and the packaged evidence skills. Installation
-preflights these runtime files and validates the one pstack manifest. V2 state
-uses `agent-workflows-v2`, separate from V1 state.
-
-The runtime profile verifies all vendor hashes and derives per-run role/context
-bindings from that checkpoint. Execution-policy changes invalidate prior receipts.
-Cursor-only hooks have explicit project/host bindings; V2 never claims an
-unavailable Cursor command executed. Installation alone does not activate a
-global poteto-mode session or rewrite its model rules.
-
-The full task/principle catalog is documented in
-`skills/deliver-v2/references/routing.md`. No extra top-level pstack links are
-created, though host catalogs can discover nested skill files.
+DeliverV2 reads poteto-mode from this same bundle. Its differences for Columbus
+live in the override table in `skills/deliver-v2/SKILL.md`, not in upstream files.
+After a refresh, read the diff of `poteto-mode/`, `no-comments/` and `agents/`
+against that table and update the table when a default changed. No extra top-level
+pstack links are created, though host catalogs can discover nested skill files.
 
 ## Incident readers
 
@@ -66,19 +52,6 @@ DigitalOcean database reads use the external `psql` executable and a supplied
 restricted PostgreSQL user with verified TLS. The Python helper uses the standard
 library; no Python DB driver or infrastructure API token is required. `psql` is
 a task prerequisite, not an installer-managed system package.
-
-## Remote Maven runner
-
-`remote_maven/` and `packaging/remote-maven/` are sStack-owned code. They use the
-Python standard library, SQLite, Git, and OpenSSH. The Linux build host also
-requires Python 3.12+, systemd with cgroup v2, Docker, JDK 21, and Maven 3.9.12.
-The existing host scheduler provides ordinary execution admission and containment.
-
-The global skill installer only validates source dependencies. Separate client
-and server installers configure the external Maven startup bridge and VPS units.
-Automatic T3 continuation additionally requires an authenticated, reachable
-webhook task. It remains pending when the host returns no callback URL or the
-user explicitly defers it. See [remote setup](docs/remote-maven-setup.md).
 
 ## Ponytail review
 

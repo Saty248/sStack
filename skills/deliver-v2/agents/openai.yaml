@@ -1,6 +1,6 @@
 interface:
   display_name: "DeliverV2"
-  short_description: "Poteto-mode execution with Columbus delivery gates"
-  default_prompt: "Use $deliver-v2 to confirm models, run poteto-mode and deliver this Columbus task through its project gates."
+  short_description: "Poteto-mode engineering under Columbus delivery rules"
+  default_prompt: "Use $deliver-v2 to plan, build, prove, review and publish this Columbus task."
 policy:
   allow_implicit_invocation: true

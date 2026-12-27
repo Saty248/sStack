@@ -9,21 +9,11 @@ import sys
 BUNDLE = Path(__file__).resolve().parent / "skills"
 DEFAULT_TARGETS = "shared,cursor,claude"
 V2_DEPENDENCIES = (
-    "deliver/scripts/checkpoint.py", "deliver/scripts/pstack.py",
-    "deliver/vendor/pstack/skills/swarm/SKILL.md",
-    "deliver/vendor/pstack/skills/arena/SKILL.md",
-    "deliver/vendor/pstack/skills/interrogate/SKILL.md",
+    "deliver-v2/references/incidents.md", "deliver-v2/references/pr-operations.md",
     "deliver/vendor/pstack/skills/poteto-mode/SKILL.md",
     "deliver/vendor/pstack/skills/poteto-mode/worker.md",
     "jam/SKILL.md", "sentry/SKILL.md", "coolify-logs/SKILL.md",
     "digitalocean-db-readonly/SKILL.md", "digitalocean-db-readonly/scripts/query.py",
-    "deliver-v2/scripts/checkpoint.py", "deliver-v2/scripts/route.py",
-    "deliver-v2/references/poteto-execution.md", "deliver-v2/references/models.md",
-    "deliver/vendor/pstack/skills/poteto-mode/playbooks/feature.md",
-    "deliver/vendor/pstack/skills/poteto-mode/playbooks/bug-fix.md",
-    "deliver/references/remote-maven.md", "../remote_maven/entry.py",
-    "../remote_maven/client.py", "../remote_maven/config.py", "../remote_maven/bridge.py",
-    "../maven_scheduler/client.py", "../maven_scheduler/protocol.py",
 )
 
 

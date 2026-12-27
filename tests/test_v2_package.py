@@ -10,6 +10,7 @@ import unittest
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
+LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 spec = importlib.util.spec_from_file_location("installer", ROOT / "install.py")
 installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
@@ -27,7 +28,7 @@ class V2PackageTests(unittest.TestCase):
         self.assertEqual(result.returncode == 0, ok, result.stderr)
         return result
 
-    def test_v2_installs_idempotently_and_sibling_helpers_resolve_through_links(self):
+    def test_v2_installs_idempotently_and_its_links_resolve_from_the_installed_path(self):
         self.install()
         self.install()
         self.install("--check")
@@ -35,9 +36,9 @@ class V2PackageTests(unittest.TestCase):
             root = self.home / target / "skills"
             for skill in ("deliver-v2", "coolify-logs", "digitalocean-db-readonly", "deliver", "jam", "sentry"):
                 self.assertEqual((root / skill).resolve(), ROOT / "skills" / skill)
-            result = subprocess.run([sys.executable, str(root / "deliver-v2/scripts/checkpoint.py"), "--help"],
-                                    text=True, capture_output=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
+            text = (root / "deliver-v2/SKILL.md").read_text()
+            for target in LINK.findall(text):
+                self.assertTrue(((root / "deliver-v2").resolve() / target).exists(), target)
         self.install("--uninstall")
         self.assertFalse((self.home / ".agents/skills/deliver-v2").exists())
 
@@ -64,24 +65,16 @@ class V2PackageTests(unittest.TestCase):
         self.assertFalse(self.home.exists())
 
     def test_non_vendor_markdown_links_resolve(self):
-        files = [ROOT / "README.md", ROOT / "README-deliver-v2.md", ROOT / "DEPENDENCIES.md"]
-        files += list((ROOT / "docs").glob("deliver-v2-*.md"))
-        for skill in ("deliver-v2", "coolify-logs", "digitalocean-db-readonly"):
-            files += list((ROOT / "skills" / skill).rglob("*.md"))
+        vendor = ROOT / "skills/deliver/vendor"
+        files = [path for path in ROOT.rglob("*.md")
+                 if vendor not in path.parents and ".git" not in path.parts]
         for path in files:
-            for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", path.read_text()):
+            for target in LINK.findall(path.read_text()):
                 if re.match(r"[a-z]+:", target) or target.startswith("#"):
                     continue
                 target = unquote(target.split("#", 1)[0])
                 with self.subTest(path=str(path.relative_to(ROOT)), target=target):
                     self.assertTrue((path.parent / target).exists(), str(path.parent / target))
-
-    def test_routing_catalog_covers_actual_pstack_skills(self):
-        catalog = (ROOT / "skills/deliver-v2/references/routing.md").read_text()
-        skills = ROOT / "skills/deliver/vendor/pstack/skills"
-        for path in skills.iterdir():
-            if (path / "SKILL.md").is_file():
-                self.assertIn("`" + path.name + "`", catalog)
 
 
 if __name__ == "__main__":

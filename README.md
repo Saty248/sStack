@@ -8,51 +8,28 @@ merged or closed. Passing CI reports readiness and keeps monitoring active.
 This repository is personal tooling. Install it in your home directory; it adds
 no workflow files, dependencies, or configuration to an application repository.
 
-For the newer Columbus-specific pipeline, read [DeliverV2](README-deliver-v2.md).
-It runs full poteto-mode for engineering under confirmed per-run models and
-Columbus policy, then requires the Columbus review/repair gate before completion
-or PR creation. Automatic Jam/Sentry evidence, Coolify/read-only PostgreSQL
-readers and content-bound receipts supply context and verification.
-The original `/deliver` and its checkpoint format remain available.
+For Columbus, use [DeliverV2](README-deliver-v2.md). It runs pstack's poteto-mode
+for the engineering and Columbus's own plan, review and PR rules for delivery. It
+keeps no state of its own. The original `/deliver` and its checkpoints remain
+available.
 
-## Local Maven builds in DeliverV2
+## Maven builds
 
-Without a remote profile, DeliverV2 coordinates local Maven builds through the separately installed host
-`maven-schedule` command. Direct Maven commands run through the V2 checkpoint
-are wrapped automatically; workers and project scripts must also opt in. Missing
-scheduler access blocks those builds rather than silently bypassing the queue.
-See [DeliverV2 local Maven scheduling](README-deliver-v2.md#local-maven-scheduling)
-for setup requirements, queue and timeout behavior, and interception limits.
-The separate [host scheduler guide](packaging/README.md) covers installation,
-including the opt-in dynamic-memory estimate and its limitations.
+sStack does not schedule or run Maven. Columbus serializes heavy local builds with
+its own `scripts/build_slot.sh`, and its CI runs the full suites.
 
-## Remote Maven builds from multiple servers
+Older versions shipped a remote Maven client, a host scheduler and a build
+dashboard. If a machine still has the client, its `~/.mavenrc` loads a file from
+this clone, so **every `mvn` command there fails once that file is gone**. Before
+updating such a machine, run
+`python3 packaging/remote-maven/install_client.py --uninstall`. If you already
+updated, remove the leftovers by hand:
 
-Install the client once per Linux account on each development or T3 server.
-All clients send Columbus workspace snapshots, including uncommitted changes,
-to the same build VPS at `159.195.4.223`. Its persistent queue runs one build at
-a time across all connected servers. No Columbus repository changes are needed.
-
-Start with the [multi-server remote Maven guide](README-remote-maven.md) for
-client installation, per-server SSH keys, configuration, and validation. For
-build-server administration, follow the separate
-[remote Maven setup](docs/remote-maven-setup.md) and
-[operations guide](docs/remote-maven-operations.md). Registered Columbus checks
-use immutable workspace snapshots and a persistent single-worker queue. The
-global startup bridge covers both Maven and the existing wrapper inside hooks.
-The optional [Build room dashboard](build_dashboard/README.md) shows the queue,
-active checks, recent results and per-check durations through an authenticated
-Cloudflare Tunnel, independently of the build services.
-Remote Maven checks use two reactor threads by default inside each queued job;
-clients can request sequential execution or opt into three threads. Formatting
-stays local. The originating T3 turn waits on one reconnecting build observer;
-T3 Connect and completion callbacks are not required. Follow the
-[attached observer guide](README-remote-maven.md#keep-the-originating-t3-turn-active).
-The skill installer does not install or activate VPS services.
-The [implementation plan](docs/remote-maven-implementation-plan.md) records the
-requirements, design, implementation phases, and acceptance tests.
-The [deployment validation report](docs/remote-maven-validation.md) records live
-VPS evidence, calibration, and the verified T3 callback round trip.
+```bash
+sed -i '/^# BEGIN sStack remote Maven$/,/^# END sStack remote Maven$/d' ~/.mavenrc
+rm -f ~/.local/bin/sstack-maven
+grep -qs 'sStack managed Maven launcher' ~/.local/bin/mvn && rm ~/.local/bin/mvn
+```
 
 ## Standalone development cleanup
 
@@ -64,7 +41,7 @@ first dry-run is reviewed; the main installer does not install this utility.
 ## What runs where
 
 - `skills/deliver/SKILL.md` is the original coordinator; `skills/deliver-v2/SKILL.md`
-  bootstraps full poteto-mode and controls Columbus completion/publication gates.
+  runs poteto-mode under Columbus's rules.
 - Columbus-specific routing lives in deliver's project profile and reads the
   active checkout's workflow, plan, verify, and review policy.
 - Bundled pstack supplies V1 coordination and V2's full engineering execution policy.
@@ -74,7 +51,7 @@ first dry-run is reviewed; the main installer does not install this utility.
 - Bundled personal skills supply general engineering stages.
 - The target project's own instructions, skills, hooks, review gates, and
   publishing scripts remain authoritative.
-- Local checkpoints store progress and approval evidence. This is agent
+- V1 checkpoints store progress and approval evidence. This is agent
   orchestration, not a separate daemon or a hard tool-authorization boundary.
 
 The package uses Python 3.10+ and the standard library. Real coding tasks also
@@ -441,7 +418,7 @@ idempotence, uninstall, shell-safe paths, pinned pstack integrity, and safe
 upstream imports. Installed deliver links also retain access to bundled pstack
 without creating separate top-level pstack skill links. Nested skill discovery
 depends on the host.
-The V2 suite also exercises model confirmation, content/review freshness,
-incident-link routing, endpoint isolation and a fixture PostgreSQL client.
-No live production services or Docker containers are started. See
-[V2 verification and limitations](docs/deliver-v2-testing.md).
+They also cover a fixture PostgreSQL client and every relative
+link in this repository's own Markdown. DeliverV2 is instructions only, so tests
+check that it installs and its links resolve, not that a model follows it.
+No live production services or Docker containers are started.
