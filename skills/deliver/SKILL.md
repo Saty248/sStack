@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: Coordinate Columbus coding work from plan approval through local verification or requested PR delivery in T3 Code, using project policy and bundled pstack for agent coordination. Supports planning-only, resume, and other repositories with their own workflow.
+description: Coordinate coding work from plan approval through local verification or requested PR delivery in T3 Code, with a saved checkpoint. Use to resume an existing deliver checkpoint, when the user names deliver, or for repositories other than Columbus. New Columbus tasks use deliver-v2.
 ---
 
 # Deliver

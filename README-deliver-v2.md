@@ -41,10 +41,12 @@ flowchart LR
 | Publish | | Columbus `create-pr` and its wrapper |
 | Maintain | T3 link and watch | Live branch rules and CI |
 
-You approve the plan once. Merging and human approvals stay with people.
+You approve the plan once. The agent never approves or merges. Columbus's bot can
+merge a PR into `dev` by itself once its checks and human approvals pass.
 
 Evidence is tied to the change through its `git patch-id`. Other people merging to
-`dev` does not make it stale. Changing the code does. The
+`dev` does not make it stale unless the merge touches the same lines. Changing the
+code does. The
 [skill](skills/deliver-v2/SKILL.md#when-evidence-goes-stale) has the full table.
 
 ## Change its behavior

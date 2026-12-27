@@ -64,6 +64,51 @@ class V2PackageTests(unittest.TestCase):
             installer.BUNDLE = original
         self.assertFalse(self.home.exists())
 
+    def test_staleness_command_tracks_the_change_and_not_the_base(self):
+        text = (ROOT / "skills/deliver-v2/SKILL.md").read_text()
+        command = re.search(r"```bash\n(git diff .*?)```", text, re.S)[1].replace("<base>", "dev")
+        repo = Path(self.temp.name) / "repo"
+        repo.mkdir()
+
+        def git(*args):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", *args],
+                           cwd=repo, check=True, capture_output=True)
+
+        def write(name, value):
+            path = repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(value)
+            git("add", "-A")
+            git("commit", "-qm", "step")
+
+        def change_id():
+            result = subprocess.run(["bash", "-c", "set -o pipefail; " + command], cwd=repo,
+                                    check=True, text=True, capture_output=True)
+            return result.stdout.split()[0]
+
+        code = [str(n) + "\n" for n in range(40)]
+        shared = ("docs/staging-release/open.md", "coverage-baseline.json",
+                  "common/src/main/resources/vaadin-i18n/translate.properties")
+        git("init", "-qb", "dev")
+        write("src/A.java", "".join(code))
+        git("switch", "-qc", "feature")
+        write("src/A.java", "".join(code[:20] + ["feature\n"] + code[20:]))
+        git("update-ref", "refs/remotes/origin/dev", "dev")
+        reviewed = change_id()
+        for name in (".ai/specs/plan-x.md", *shared):
+            write(name, "recorded after review\n")
+            self.assertEqual(change_id(), reviewed, name)
+        git("switch", "-q", "dev")
+        write("src/A.java", "".join(["base\n"] + code))
+        write("src/B.java", "unrelated\n")
+        git("update-ref", "refs/remotes/origin/dev", "dev")
+        git("switch", "-q", "feature")
+        self.assertEqual(change_id(), reviewed, "base moved")
+        git("merge", "-q", "--no-edit", "origin/dev")
+        self.assertEqual(change_id(), reviewed, "base merged")
+        write("src/A.java", "".join(code[:20] + ["changed\n"] + code[20:]))
+        self.assertNotEqual(change_id(), reviewed)
+
     def test_non_vendor_markdown_links_resolve(self):
         vendor = ROOT / "skills/deliver/vendor"
         files = [path for path in ROOT.rglob("*.md")
